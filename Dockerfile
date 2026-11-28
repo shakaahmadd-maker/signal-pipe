@@ -6,8 +6,8 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 
 FROM base AS deps
-COPY package.json package-lock.json* ./
-RUN npm ci || npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
