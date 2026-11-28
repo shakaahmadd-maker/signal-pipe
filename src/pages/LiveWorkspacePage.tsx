@@ -11,6 +11,7 @@ import {
   Send,
   Sparkles,
   Webhook,
+  X,
 } from 'lucide-react';
 import {
   api,
@@ -19,6 +20,7 @@ import {
   formatWindowCountdown,
   isSafeHttpUrl,
 } from '../lib/api.ts';
+import { KeywordSeriesStudio } from '../components/KeywordSeriesStudio.tsx';
 import { PlatformTabBar } from '../components/PlatformTabBar.tsx';
 import { PLATFORM_CATALOG } from '../shared/catalog.ts';
 import type {
@@ -80,6 +82,7 @@ export function LiveWorkspacePage() {
     null
   );
   const [copiedId, setCopiedId] = useState(false);
+  const [keywordStudioOpen, setKeywordStudioOpen] = useState(false);
 
   const loadWorkspace = async (preserveSelected = true) => {
     try {
@@ -648,21 +651,31 @@ export function LiveWorkspacePage() {
                     <Sparkles className="h-4 w-4 text-blue-700" />
                     <h3 className="text-sm font-semibold text-slate-900">AI Lead Brief</h3>
                   </div>
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={handleAnalyzeWithGemini}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${
-                        busyAction === 'ai_analyze' ? 'animate-spin' : ''
-                      }`}
-                    />
-                    {busyAction === 'ai_analyze'
-                      ? 'Scoring with Gemini...'
-                      : 'Refresh AI Analysis'}
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setKeywordStudioOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50/60 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50 whitespace-nowrap"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Keyword Series (Post / Blog / Video)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={handleAnalyzeWithGemini}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${
+                          busyAction === 'ai_analyze' ? 'animate-spin' : ''
+                        }`}
+                      />
+                      {busyAction === 'ai_analyze'
+                        ? 'Scoring with Gemini...'
+                        : 'Refresh AI Analysis'}
+                    </button>
+                  </div>
                 </div>
 
                 <p className="text-xs text-slate-700 leading-relaxed">
@@ -963,6 +976,44 @@ export function LiveWorkspacePage() {
           )}
         </div>
       </div>
+
+      {/* Keyword Series Modal */}
+      {keywordStudioOpen && selectedItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Keyword Series and Content Generator"
+        >
+          <div className="relative flex max-h-[88vh] w-full max-w-5xl flex-col rounded-lg border border-slate-200 bg-white shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-200 bg-slate-50">
+              <span className="text-xs font-medium text-slate-700">
+                Expanding hunted signal from <strong className="text-slate-900">{selectedItem.platformSlug}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setKeywordStudioOpen(false)}
+                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-200/70"
+                aria-label="Close Keyword Series Studio"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              <KeywordSeriesStudio
+                compact
+                platformSlug={selectedItem.platformSlug}
+                initialKeyword={
+                  selectedItem.matchedKeyword ||
+                  selectedItem.painPoints[0] ||
+                  selectedItem.title ||
+                  selectedItem.body.slice(0, 60)
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

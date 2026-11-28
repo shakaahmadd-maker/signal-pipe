@@ -329,6 +329,15 @@ export const api = {
       body: JSON.stringify({ clusterTheme, sampleQuotes }),
     }),
 
+  expandKeywordSeries: (seedKeyword: string, platformSlug?: string, productContext?: string) =>
+    requestJson<{ series: import('../shared/types.ts').KeywordSeriesResult }>(
+      '/api/ai/expand-keyword',
+      {
+        method: 'POST',
+        body: JSON.stringify({ seedKeyword, platformSlug, productContext }),
+      }
+    ),
+
   getBlueprint: () =>
     requestJson<{
       prismaSchema: string;

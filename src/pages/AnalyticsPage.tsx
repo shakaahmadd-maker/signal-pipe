@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, RefreshCw, Sparkles } from 'lucide-react';
+import { KeywordSeriesStudio } from '../components/KeywordSeriesStudio.tsx';
 import { api } from '../lib/api.ts';
 import type { GeneratedAdCopy, PainPointCluster } from '../shared/types.ts';
 
@@ -474,6 +475,11 @@ export function AnalyticsPage() {
           )}
         </section>
       </div>
+
+      {/* Keyword Series & Post / Blog / Video Generator */}
+      <KeywordSeriesStudio
+        initialKeyword={selectedCluster?.theme ?? 'webhook automation alternative'}
+      />
     </div>
   );
 }

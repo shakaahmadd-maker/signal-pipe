@@ -206,3 +206,38 @@ export interface GeneratedAdCopy {
     h2Sections: string[];
   };
 }
+
+export interface KeywordSeriesQuestion {
+  question: string;
+  searchKeyword: string;
+  intentStage: 'Problem Aware' | 'Solution Seeking' | 'Competitor Comparison' | 'Ready to Buy';
+  recommendedPlatform: string;
+}
+
+export interface KeywordSeriesResult {
+  seedKeyword: string;
+  platformContext: string;
+  coreProblemSummary: string;
+  relatedKeywords: string[];
+  askedQuestions: KeywordSeriesQuestion[];
+  contentBlueprints: {
+    communityPost: {
+      title: string;
+      angle: string;
+      outlinePoints: string[];
+    };
+    seoBlog: {
+      title: string;
+      slug: string;
+      targetKeyword: string;
+      h2Sections: string[];
+    };
+    shortVideo: {
+      hook: string;
+      scriptBeats: string[];
+      ctaCommentKeyword: string;
+    };
+  };
+  generatedAt: string;
+}
+

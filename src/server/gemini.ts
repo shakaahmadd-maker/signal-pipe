@@ -2,6 +2,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import type {
   CapturedItemRecord,
   GeneratedAdCopy,
+  KeywordSeriesResult,
   PainPointCluster,
   SuggestedReplyOption,
 } from '../shared/types.ts';
@@ -252,3 +253,131 @@ export async function generateAdCopyWithGemini(
   }
   return JSON.parse(rawText) as GeneratedAdCopy;
 }
+
+export async function expandKeywordSeriesWithGemini(params: {
+  seedKeyword: string;
+  platformSlug?: string;
+  productContext?: string;
+}): Promise<KeywordSeriesResult> {
+  const ai = getGeminiClient();
+  const seedKeyword = params.seedKeyword.trim();
+  const platformContext = params.platformSlug?.trim() || 'multi-channel';
+  const productContext = params.productContext?.trim();
+
+  const prompt = [
+    `Generate a comprehensive Keyword Series, Real User Questions, and Post / Blog / Video Content Plan for a hunted keyword.`,
+    `Seed Keyword: "${seedKeyword}"`,
+    `Target Listening Platform Context: ${platformContext}`,
+    productContext ? `Product / Offer Context: ${productContext}` : '',
+    '',
+    'Produce strictly valid JSON with:',
+    '1. seedKeyword: the exact seed keyword.',
+    '2. platformContext: concise label of the platform/channel focus.',
+    '3. coreProblemSummary: 1-2 crisp sentences explaining the real-life pain behind this keyword.',
+    '4. relatedKeywords: 8 to 10 high-intent related search/hunting keywords people type when experiencing this exact problem (suitable for Reddit, Stack Exchange, Hacker News listening AND Google SEO).',
+    '5. askedQuestions: 6 to 8 specific real-life questions people ask around this keyword. Each item needs:',
+    '   - question: the exact question a real user asks',
+    '   - searchKeyword: the short search phrase matching that question',
+    '   - intentStage: strictly one of "Problem Aware", "Solution Seeking", "Competitor Comparison", "Ready to Buy"',
+    '   - recommendedPlatform: where this question appears most (e.g. "Reddit", "Stack Exchange", "Hacker News", "Google SEO", "Instagram / YouTube")',
+    '6. contentBlueprints:',
+    '   - communityPost: { title, angle, outlinePoints (4 concise bullet points for a helpful, non-spammy Reddit/Discourse/Bluesky post solving the problem) }',
+    '   - seoBlog: { title, slug (kebab-case URL slug), targetKeyword, h2Sections (5 structured H2 headings for a problem-solution article on your own website) }',
+    '   - shortVideo: { hook (3-second opening hook), scriptBeats (4 concise beats for a 30-45s IG Reel/YouTube Short), ctaCommentKeyword (1 uppercase trigger word like GUIDE or FIX for Comment-to-DM automation) }',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_MODEL,
+    contents: prompt,
+    config: {
+      systemInstruction:
+        'You are a senior B2B growth marketer, community strategist, and technical SEO architect. Generate specific, high-intent, authentic keywords, questions, and practical Post/Blog/Video blueprints tailored to solving real problems.',
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          seedKeyword: { type: Type.STRING },
+          platformContext: { type: Type.STRING },
+          coreProblemSummary: { type: Type.STRING },
+          relatedKeywords: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          askedQuestions: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                question: { type: Type.STRING },
+                searchKeyword: { type: Type.STRING },
+                intentStage: { type: Type.STRING },
+                recommendedPlatform: { type: Type.STRING },
+              },
+              required: ['question', 'searchKeyword', 'intentStage', 'recommendedPlatform'],
+            },
+          },
+          contentBlueprints: {
+            type: Type.OBJECT,
+            properties: {
+              communityPost: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  angle: { type: Type.STRING },
+                  outlinePoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: ['title', 'angle', 'outlinePoints'],
+              },
+              seoBlog: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  slug: { type: Type.STRING },
+                  targetKeyword: { type: Type.STRING },
+                  h2Sections: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: ['title', 'slug', 'targetKeyword', 'h2Sections'],
+              },
+              shortVideo: {
+                type: Type.OBJECT,
+                properties: {
+                  hook: { type: Type.STRING },
+                  scriptBeats: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  ctaCommentKeyword: { type: Type.STRING },
+                },
+                required: ['hook', 'scriptBeats', 'ctaCommentKeyword'],
+              },
+            },
+            required: ['communityPost', 'seoBlog', 'shortVideo'],
+          },
+        },
+        required: [
+          'seedKeyword',
+          'platformContext',
+          'coreProblemSummary',
+          'relatedKeywords',
+          'askedQuestions',
+          'contentBlueprints',
+        ],
+      },
+    },
+  });
+
+  const rawText = (response.text ?? '').trim();
+  if (!rawText) {
+    throw new Error('Gemini returned an empty response while expanding keyword series.');
+  }
+
+  const parsed = JSON.parse(rawText) as Omit<KeywordSeriesResult, 'generatedAt'>;
+  return {
+    ...parsed,
+    seedKeyword: parsed.seedKeyword || seedKeyword,
+    platformContext: parsed.platformContext || platformContext,
+    relatedKeywords: Array.isArray(parsed.relatedKeywords) ? parsed.relatedKeywords : [],
+    askedQuestions: Array.isArray(parsed.askedQuestions) ? parsed.askedQuestions : [],
+    generatedAt: new Date().toISOString(),
+  };
+}
+

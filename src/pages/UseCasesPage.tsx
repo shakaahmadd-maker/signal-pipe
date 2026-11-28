@@ -7,6 +7,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
+import { KeywordSeriesStudio } from '../components/KeywordSeriesStudio.tsx';
 import { PlatformTabBar } from '../components/PlatformTabBar.tsx';
 import { api } from '../lib/api.ts';
 import {
@@ -644,6 +645,30 @@ export function UseCasesPage() {
           </div>
         </div>
       </section>
+
+      {/* Section 2b: Keyword Series & Post/Blog/Video Expander */}
+      <KeywordSeriesStudio
+        initialKeyword={includeKeywords[0] ?? ''}
+        platformSlug={platform.slug}
+        existingKeywords={includeKeywords}
+        onAddKeywords={(newKws) => {
+          const existingLower = new Set(includeKeywords.map((k) => k.toLowerCase()));
+          const merged = [...includeKeywords];
+          let addedCount = 0;
+          for (const kw of newKws) {
+            const clean = kw.trim();
+            if (clean && !existingLower.has(clean.toLowerCase())) {
+              existingLower.add(clean.toLowerCase());
+              merged.push(clean);
+              addedCount += 1;
+            }
+          }
+          setIncludeKeywords(merged);
+          if (addedCount > 0) {
+            setStatusMsg(`Added ${addedCount} expanded keyword${addedCount > 1 ? 's' : ''} to Include Trigger Keywords.`);
+          }
+        }}
+      />
 
       {/* Section 3: Active Rules Table */}
       <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">

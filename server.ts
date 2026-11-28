@@ -14,6 +14,7 @@ import {
 import {
   analyzeLeadWithGemini,
   clusterPainPointsWithGemini,
+  expandKeywordSeriesWithGemini,
   generateAdCopyWithGemini,
 } from './src/server/gemini.ts';
 import {
@@ -681,6 +682,35 @@ async function startServer() {
     } catch (err) {
       return res.status(500).json({
         error: (err as Error).message || 'Gemini ad copy generation failed.',
+      });
+    }
+  });
+
+  app.post('/api/ai/expand-keyword', async (req: Request, res: Response) => {
+    const seedKeyword =
+      typeof req.body?.seedKeyword === 'string' ? req.body.seedKeyword.trim() : '';
+    const platformSlug =
+      typeof req.body?.platformSlug === 'string' ? req.body.platformSlug.trim() : undefined;
+    const productContext =
+      typeof req.body?.productContext === 'string' ? req.body.productContext.trim() : undefined;
+
+    if (!seedKeyword) {
+      return res.status(400).json({ error: 'seedKeyword is required.' });
+    }
+    if (seedKeyword.length > 160) {
+      return res.status(400).json({ error: 'seedKeyword must be 160 characters or fewer.' });
+    }
+
+    try {
+      const series = await expandKeywordSeriesWithGemini({
+        seedKeyword,
+        platformSlug,
+        productContext,
+      });
+      return res.json({ series });
+    } catch (err) {
+      return res.status(500).json({
+        error: (err as Error).message || 'Gemini keyword series expansion failed.',
       });
     }
   });
