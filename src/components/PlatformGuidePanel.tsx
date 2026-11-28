@@ -1,25 +1,16 @@
 import { useState } from 'react';
-import {
-  BookOpen,
-  Check,
-  CheckCircle2,
-  Copy,
-  Rocket,
-  Webhook,
-} from 'lucide-react';
+import { BookOpen, Check, CheckCircle2, Copy, Rocket } from 'lucide-react';
 import { getPlatformGuide } from '../shared/platformGuides.ts';
 
 interface PlatformGuidePanelProps {
   slug: string;
   platformShortName: string;
-  onOpenMetaDrawer: () => void;
   onJumpToSubTab: (tab: 'overview' | 'schema' | 'rules' | 'inbox') => void;
 }
 
 export function PlatformGuidePanel({
   slug,
   platformShortName,
-  onOpenMetaDrawer,
   onJumpToSubTab,
 }: PlatformGuidePanelProps) {
   const guide = getPlatformGuide(slug);
@@ -28,7 +19,6 @@ export function PlatformGuidePanel({
 
   if (!guide) return null;
 
-  const isMeta = slug === 'instagram-graph' || slug === 'facebook-pages';
   const totalChecklist = guide.goLiveChecklist.length;
   const completedCount = guide.goLiveChecklist.filter((c) => checkedSteps[c.id]).length;
 
@@ -56,9 +46,7 @@ export function PlatformGuidePanel({
               <span aria-hidden="true">·</span>
               <span
                 className={`font-semibold ${
-                  guide.launchStatus === 'Connect Today (Meta)'
-                    ? 'text-blue-700'
-                    : guide.launchStatus === 'Works Out-of-the-Box'
+                  guide.launchStatus === 'Works Out-of-the-Box'
                     ? 'text-emerald-700'
                     : 'text-slate-600'
                 }`}
@@ -70,16 +58,6 @@ export function PlatformGuidePanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {isMeta && (
-              <button
-                type="button"
-                onClick={onOpenMetaDrawer}
-                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
-              >
-                <Webhook className="h-3.5 w-3.5" />
-                Open Meta Webhook Drawer
-              </button>
-            )}
             <button
               type="button"
               onClick={() => onJumpToSubTab('rules')}
@@ -90,9 +68,9 @@ export function PlatformGuidePanel({
             <button
               type="button"
               onClick={() => onJumpToSubTab('inbox')}
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+              className="rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
             >
-              Open Leads
+              Open Search &amp; Leads
             </button>
           </div>
         </div>
@@ -106,7 +84,7 @@ export function PlatformGuidePanel({
               How to Use {platformShortName} Inside SignalPipe
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Follow these steps inside this tab from initial setup to live lead replies
+              Follow these steps inside this tab from search to live lead replies
             </p>
           </div>
 
@@ -129,7 +107,7 @@ export function PlatformGuidePanel({
               How Your Team Can Use It (Real Workflows)
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Practical campaigns and daily revenue workflows for {platformShortName}
+              Practical campaigns and daily lead discovery workflows for {platformShortName}
             </p>
           </div>
 
@@ -158,10 +136,10 @@ export function PlatformGuidePanel({
             <Rocket className="h-4 w-4 text-blue-700 shrink-0" />
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                How to Make {platformShortName} Live on Your Dokploy VPS
+                Production Checklist on Your Dokploy VPS
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Check off each step as you complete your production connection
+                Check off each step as you verify your connection
               </p>
             </div>
           </div>
@@ -172,7 +150,6 @@ export function PlatformGuidePanel({
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-slate-200">
-          {/* Interactive Checklist */}
           <div className="xl:col-span-7 divide-y divide-slate-100">
             {guide.goLiveChecklist.map((item, idx) => {
               const checked = Boolean(checkedSteps[item.id]);
@@ -207,7 +184,6 @@ export function PlatformGuidePanel({
             })}
           </div>
 
-          {/* Right: Dokploy .env Snippet + Live Verification Tests */}
           <div className="xl:col-span-5 p-6 space-y-5 bg-slate-50/40">
             <div className="space-y-2">
               <div className="flex items-center justify-between">

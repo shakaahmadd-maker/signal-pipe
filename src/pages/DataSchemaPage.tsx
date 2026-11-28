@@ -41,7 +41,7 @@ function filterSamplePayload(
 }
 
 export function DataSchemaPage() {
-  const { slug = 'instagram-graph' } = useParams<{ slug: string }>();
+  const { slug = 'reddit' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
 
   const platform = getPlatformBySlug(slug) ?? PLATFORM_CATALOG[0];
@@ -127,14 +127,14 @@ export function DataSchemaPage() {
             </Link>
             <span>/</span>
             <span className="font-medium text-blue-700">
-              Step 2 of 4 · Extractable Data &amp; Webhook Payload Explorer
+              Step 2 of 4 · Extractable Data &amp; API Payload Explorer
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             {platform.name} — Data Schema
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Toggle which structured webhook or API fields are persisted into PostgreSQL (<span className="font-mono text-xs">CapturedItem</span>). The live JSON preview updates immediately.
+            Toggle which structured API fields are persisted into PostgreSQL (<span className="font-mono text-xs">CapturedItem</span>). The live JSON preview updates immediately.
           </p>
         </div>
 
@@ -249,7 +249,7 @@ export function DataSchemaPage() {
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
               <h2 className="text-sm font-semibold text-slate-900">
-                Compliance &amp; Messaging Window Rules ({platform.shortName})
+                Compliance &amp; Rate-Limit Rules ({platform.shortName})
               </h2>
             </div>
             <ul className="space-y-2 text-xs text-slate-700 leading-relaxed list-disc pl-5">
@@ -269,9 +269,7 @@ export function DataSchemaPage() {
                   Live JSON Payload Preview
                 </p>
                 <p className="text-[11px] text-slate-400 font-mono">
-                  {platform.channelType === 'INBOUND_WEBHOOK'
-                    ? 'POST /api/webhooks/meta'
-                    : `GET ${platform.shortName} REST API`}
+                  GET {platform.shortName} REST API
                 </p>
               </div>
               <button
@@ -296,7 +294,7 @@ export function DataSchemaPage() {
             <div className="text-xs">
               <p className="font-semibold text-slate-900">Ready to build keyword rules?</p>
               <p className="text-slate-500 mt-0.5">
-                Configure triggers, reply variants, and n8n forwarding next.
+                Configure keyword hunting rules and Gemini intent thresholds next.
               </p>
             </div>
             <Link

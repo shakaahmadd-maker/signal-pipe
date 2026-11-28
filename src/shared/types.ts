@@ -1,28 +1,13 @@
-export type ChannelType = 'INBOUND_WEBHOOK' | 'OUTBOUND_POLLING';
-export type ConnectionMode = 'Inbound Webhook' | 'Polling API' | 'No Key Needed';
-export type TriggerEvent = 'COMMENT' | 'DM' | 'STORY_MENTION' | 'POST_SEARCH';
+export type ChannelType = 'OUTBOUND_POLLING';
+export type ConnectionMode = 'Polling API' | 'No Key Needed';
+export type TriggerEvent = 'POST_SEARCH';
 export type MatchMode = 'EXACT_MATCH' | 'CONTAINS_ANY' | 'CONTAINS_ALL';
 
-export type CapturedEventType =
-  | 'IG_COMMENT'
-  | 'IG_DM'
-  | 'FB_COMMENT'
-  | 'FB_DM'
-  | 'FORUM_POST';
+export type CapturedEventType = 'FORUM_POST';
 
-export type CapturedItemStatus =
-  | 'NEW'
-  | 'AUTO_REPLIED'
-  | 'MANUAL_REPLIED'
-  | 'SENT_TO_N8N'
-  | 'ARCHIVED';
+export type CapturedItemStatus = 'NEW' | 'MANUAL_REPLIED' | 'ARCHIVED';
 
-export type EngagementActionType =
-  | 'PUBLIC_COMMENT_REPLY'
-  | 'PRIVATE_DM_REPLY'
-  | 'STANDARD_DM_REPLY'
-  | 'N8N_WEBHOOK_DISPATCHED'
-  | 'COPIED';
+export type EngagementActionType = 'PUBLIC_COMMENT_REPLY' | 'COPIED';
 
 export interface PlatformConfigRecord {
   id: string;
@@ -31,7 +16,6 @@ export interface PlatformConfigRecord {
   channelType: ChannelType;
   authType: string;
   connectionMode: ConnectionMode;
-  webhookVerifyTokenConfigured: boolean;
   credentialsConfigured: boolean;
   selectedFields: string[];
   rateLimitRemaining: number | null;
@@ -64,7 +48,6 @@ export interface PlatformCatalogEntry {
   slug: string;
   name: string;
   shortName: string;
-  tab: 'inbound' | 'outbound';
   channelType: ChannelType;
   connectionMode: ConnectionMode;
   authType: string;
@@ -85,7 +68,7 @@ export interface PlatformGuideStep {
 
 export interface PlatformGuide {
   slug: string;
-  launchStatus: 'Connect Today (Meta)' | 'Optional Later' | 'Works Out-of-the-Box';
+  launchStatus: 'Works Out-of-the-Box' | 'Optional OAuth2';
   overview: string;
   howToUseSteps: PlatformGuideStep[];
   teamUseCases: Array<{
@@ -113,17 +96,13 @@ export interface AutomationRuleRecord {
   targetScope: string[];
   includeKeywords: string[];
   excludeKeywords: string[];
-  publicReplyTemplates: string[];
-  privateDmTemplate: string | null;
-  forwardToN8nWebhook: boolean;
-  n8nMinIntentScore: number;
-  n8nWebhookUrl: string | null;
+  minIntentScore: number;
   isActive: boolean;
   createdAt: string;
 }
 
 export interface SuggestedReplyOption {
-  style: 'Helpful Peer Answer' | 'Soft Resource Mention' | 'Clarifying Question' | 'Public Comment Reply' | 'Private DM Reply' | 'Direct DM Reply';
+  style: 'Helpful Peer Answer' | 'Soft Resource Mention' | 'Clarifying Question';
   text: string;
 }
 
@@ -146,8 +125,6 @@ export interface CapturedItemRecord {
   aiBullets: string[];
   painPoints: string[];
   suggestedReplies: SuggestedReplyOption[];
-  messagingWindowExpiresAt: string | null;
-  privateReplySent: boolean;
   status: CapturedItemStatus;
   publishedAt: string;
   capturedAt: string;
@@ -173,10 +150,7 @@ export interface PlaybookTemplate {
   targetScope: string[];
   includeKeywords: string[];
   excludeKeywords: string[];
-  publicReplyTemplates: string[];
-  privateDmTemplate: string | null;
-  forwardToN8nWebhook: boolean;
-  n8nMinIntentScore: number;
+  minIntentScore: number;
 }
 
 export interface PainPointCluster {
@@ -195,7 +169,7 @@ export interface GeneratedAdCopy {
     headlines: string[];
     descriptions: string[];
   };
-  metaAds: {
+  socialCampaign: {
     hooks: string[];
     primaryTexts: string[];
     callToAction: string;
@@ -235,9 +209,59 @@ export interface KeywordSeriesResult {
     shortVideo: {
       hook: string;
       scriptBeats: string[];
-      ctaCommentKeyword: string;
+      ctaPrompt: string;
     };
   };
   generatedAt: string;
 }
 
+export type SearchEngineId = 'google' | 'yahoo' | 'bing_ddg' | 'youtube';
+
+export type SearchKeywordIntent =
+  | 'Question'
+  | 'Comparison / Alternative'
+  | 'How-To / Guide'
+  | 'Commercial / Tool'
+  | 'Informational';
+
+export interface SearchEngineKeywordItem {
+  keyword: string;
+  engines: SearchEngineId[];
+  engineCount: number;
+  demandScore: number;
+  intent: SearchKeywordIntent;
+  isQuestion: boolean;
+  sourceQueries: string[];
+  monthlySearchVolume: number | null;
+  cpcUsd: number | null;
+  competition: string | null;
+}
+
+export interface SearchEngineDiscoveryResult {
+  seedKeyword: string;
+  includeQuestions: boolean;
+  requestedEngines: SearchEngineId[];
+  engineStats: Array<{
+    engine: SearchEngineId;
+    label: string;
+    count: number;
+    ok: boolean;
+    error?: string;
+  }>;
+  volumeSource: 'dataforseo_live' | 'free_suggest_only';
+  volumeNotice: string;
+  totalUniqueKeywords: number;
+  questionCount: number;
+  multiEngineOverlapCount: number;
+  keywords: SearchEngineKeywordItem[];
+  fetchedAt: string;
+}
+
+export interface SearchEngineConnectorStatus {
+  freeEnginesAvailable: Array<{
+    id: SearchEngineId;
+    label: string;
+    description: string;
+  }>;
+  dataForSeoConfigured: boolean;
+}

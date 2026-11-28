@@ -1,12 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-  ArrowRight,
-  RefreshCw,
-  ShieldCheck,
-  Webhook,
-} from 'lucide-react';
-import { MetaWebhookDrawer } from '../components/MetaWebhookDrawer.tsx';
+import { ArrowRight, Globe, RefreshCw, ShieldCheck } from 'lucide-react';
 import { PlatformTabBar } from '../components/PlatformTabBar.tsx';
 import { PlatformWorkspaceTab } from '../components/PlatformWorkspaceTab.tsx';
 import { api } from '../lib/api.ts';
@@ -18,10 +12,8 @@ export function PlatformsPage() {
   const { slug } = useParams<{ slug?: string }>();
   const activePlatformSlug = slug && getPlatformBySlug(slug) ? slug : 'all';
 
-  const [categoryTab, setCategoryTab] = useState<'inbound' | 'outbound'>('inbound');
   const [configs, setConfigs] = useState<Record<string, PlatformConfigRecord>>({});
   const [loading, setLoading] = useState(true);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [pollStatus, setPollStatus] = useState<string | null>(null);
   const [pollingSlug, setPollingSlug] = useState<string | null>(null);
 
@@ -44,26 +36,28 @@ export function PlatformsPage() {
     loadPlatforms();
   }, []);
 
-  const visiblePlatforms = PLATFORM_CATALOG.filter((p) => p.tab === categoryTab);
-  const inboundCount = PLATFORM_CATALOG.filter((p) => p.tab === 'inbound').length;
-  const outboundCount = PLATFORM_CATALOG.filter((p) => p.tab === 'outbound').length;
-
   const handleQuickPoll = async (targetSlug: string) => {
     setPollingSlug(targetSlug);
     setPollStatus(null);
     try {
       if (targetSlug === 'hacker-news') {
-        const res = await api.pollHackerNews('webhook OR self-hosted OR n8n OR social listening', 5);
+        const res = await api.pollHackerNews('alternative OR recommend OR workflow', 5, 'ask_hn');
         setPollStatus(
-          `Pulled ${res.polledCount} live stories from Hacker News Algolia API. Open the Hacker News tab or Live Desk to engage.`
+          `Pulled ${res.polledCount} live Ask HN threads from Hacker News. Open the Hacker News tab or Live Desk to engage.`
         );
       } else if (targetSlug === 'reddit') {
-        const res = await api.pollReddit('SaaS', 'alternative OR recommendations OR webhook', 5);
+        const res = await api.pollReddit('SaaS', 'alternative OR recommendations OR workflow', 5);
         setPollStatus(
           `Pulled ${res.polledCount} threads from r/SaaS (${res.authMode}). Remaining rate limit: ${
             res.rateLimitRemaining ?? 'tracked'
           }.`
         );
+      } else if (targetSlug === 'stack-exchange') {
+        const res = await api.pollStackExchange('webmasters', 'indexing', 5);
+        setPollStatus(`Pulled ${res.polledCount} live questions from ${res.siteLabel}.`);
+      } else if (targetSlug === 'open-lms') {
+        const res = await api.pollOpenLms('mslearn', 'automate', 5);
+        setPollStatus(`Pulled ${res.polledCount} live courses from ${res.sourceLabel}.`);
       }
       await loadPlatforms();
     } catch (err) {
@@ -79,25 +73,24 @@ export function PlatformsPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="space-y-1.5 max-w-2xl">
           <p className="text-xs font-medium text-blue-700">
-            Step 1 of 4 · Platform Directory, API &amp; Webhook Connector Hub
+            Step 1 of 4 · Community, Open LMS &amp; Search Listening Hub
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Platform Tabs &amp; Connector Workspaces
+            Platform Tabs &amp; Listening Workspaces
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Operate each platform inside its own dedicated tab—with isolated setup, data schema toggles, automation rules, and live lead engagement—or browse the directory overview.
+            Operate each community and Open LMS channel inside its own dedicated tab—with live search, Gemini reply drafting, data schema toggles, and automation rules.
           </p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+          <Link
+            to="/search-keywords"
+            className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
           >
-            <Webhook className="h-4 w-4" />
-            Meta Webhook &amp; Credential Drawer
-          </button>
+            <Globe className="h-4 w-4" />
+            Search Engine Keywords
+          </Link>
         </div>
       </div>
 
@@ -113,80 +106,41 @@ export function PlatformsPage() {
         <PlatformWorkspaceTab
           slug={activePlatformSlug}
           config={configs[activePlatformSlug]}
-          onOpenMetaDrawer={() => setDrawerOpen(true)}
           onRefreshGlobal={loadPlatforms}
         />
       ) : (
         <>
-          {/* Today's Focus: Connect Meta Only Launch Strip */}
+          {/* Search Engine Keyword Finder Quick-Launch Banner */}
           <section className="rounded-lg border border-slate-200 bg-white p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1 max-w-3xl">
               <p className="text-xs font-semibold text-blue-700">
-                Launch Plan · Connect Meta Only Today
+                Dedicated Section · Google, Yahoo, Bing / DuckDuckGo &amp; YouTube
               </p>
               <h2 className="text-base font-semibold text-slate-900">
-                Go live with Instagram Graph API &amp; Facebook Pages first
+                Mine real search engine keywords &amp; buyer questions directly
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Open the Instagram or Facebook Pages tab to follow the interactive 6-step Dokploy HTTPS + Meta Developer Console go-live checklist. All other listening tabs remain optional and ready whenever you want to expand.
+                Compare live autocomplete demand across Google, Yahoo, Bing/DuckDuckGo, and YouTube in one view, then expand top phrases into SEO blogs, community posts, and short videos with Gemini.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
-                to="/platforms/instagram-graph"
-                className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
+                to="/search-keywords"
+                className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 whitespace-nowrap"
               >
-                Instagram Go-Live Guide
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                to="/platforms/facebook-pages"
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-              >
-                Facebook Pages Guide
+                Open Search Engine Keywords
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </section>
 
-          {/* Inbound vs Outbound Directory Sub-Tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div
-              role="tablist"
-              aria-label="Platform connection categories"
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 p-1 self-start"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={categoryTab === 'inbound'}
-                onClick={() => setCategoryTab('inbound')}
-                className={`rounded-md px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                  categoryTab === 'inbound'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Inbound Webhooks &amp; Lead Capture ({inboundCount})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={categoryTab === 'outbound'}
-                onClick={() => setCategoryTab('outbound')}
-                className={`rounded-md px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                  categoryTab === 'outbound'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Outbound Social Listening APIs ({outboundCount})
-              </button>
-            </div>
-
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-slate-700">
+              Active Community &amp; Open LMS Channels ({PLATFORM_CATALOG.length})
+            </p>
             <div className="text-xs text-slate-500 flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>Public posts &amp; authorized Meta Business assets only · Rate limits tracked</span>
+              <span>Official public APIs &amp; open catalogs only · Rate limits tracked</span>
             </div>
           </div>
 
@@ -203,10 +157,10 @@ export function PlatformsPage() {
             </div>
           )}
 
-          {/* Platform Cards Grid */}
+          {/* Unified Platform Cards Grid */}
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {Array.from({ length: 3 }).map((_, idx) => (
+              {Array.from({ length: 6 }).map((_, idx) => (
                 <div
                   key={idx}
                   className="h-64 rounded-lg border border-slate-200 bg-white p-5 animate-pulse"
@@ -215,7 +169,7 @@ export function PlatformsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {visiblePlatforms.map((platform) => {
+              {PLATFORM_CATALOG.map((platform) => {
                 const cfg = configs[platform.slug];
                 const remaining = cfg?.rateLimitRemaining ?? null;
                 const max = cfg?.rateLimitMax ?? null;
@@ -230,6 +184,12 @@ export function PlatformsPage() {
                     : isConnected
                     ? 'Active'
                     : 'Ready to Configure';
+
+                const canQuickPoll =
+                  platform.slug === 'hacker-news' ||
+                  platform.slug === 'reddit' ||
+                  platform.slug === 'stack-exchange' ||
+                  platform.slug === 'open-lms';
 
                 return (
                   <article
@@ -277,13 +237,13 @@ export function PlatformsPage() {
                           </span>
                         </div>
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-slate-500 shrink-0">Window / Policy</span>
+                          <span className="text-slate-500 shrink-0">Policy</span>
                           <span className="text-slate-800 text-right truncate">
                             {platform.windowSummary}
                           </span>
                         </div>
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-slate-500 shrink-0">Events / Objects</span>
+                          <span className="text-slate-500 shrink-0">Objects</span>
                           <span className="font-mono text-[11px] text-slate-700 text-right truncate">
                             {platform.supportedEvents.join(', ')}
                           </span>
@@ -321,7 +281,7 @@ export function PlatformsPage() {
                         Schema
                       </Link>
 
-                      {(platform.slug === 'hacker-news' || platform.slug === 'reddit') && (
+                      {canQuickPoll && (
                         <button
                           type="button"
                           onClick={() => handleQuickPoll(platform.slug)}
@@ -344,17 +304,6 @@ export function PlatformsPage() {
           )}
         </>
       )}
-
-      <MetaWebhookDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onWebhookSimulated={() => {
-          setPollStatus(
-            'Verified Meta webhook event ingested and processed against active automation rules.'
-          );
-          loadPlatforms();
-        }}
-      />
     </div>
   );
 }

@@ -8,20 +8,20 @@ export function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [metrics, setMetrics] = useState({
     totalCaptured: 0,
-    commentToDmTriggers: 0,
+    highIntentLeads: 0,
     replyRate: 0,
-    n8nForwarded: 0,
+    activePainClusters: 0,
     avgIntentScore: 0,
   });
   const [channelBreakdown, setChannelBreakdown] = useState<
     Array<{
       slug: string;
       name: string;
-      channelType: string;
+      connectionMode: string;
       capturedCount: number;
       avgIntentScore: number;
-      autoRepliedCount: number;
-      sentToN8nCount: number;
+      repliedCount: number;
+      highIntentCount: number;
       rateLimitRemaining: number | null;
       rateLimitMax: number | null;
     }>
@@ -97,14 +97,14 @@ export function AnalyticsPage() {
       '### Descriptions (<= 90 chars)',
       ...copy.googleSearchAds.descriptions.map((d) => `- ${d}`),
       '',
-      '## Meta Ads',
+      '## Social Video & Post Campaign (YouTube / LinkedIn / X)',
       '### Hooks',
-      ...copy.metaAds.hooks.map((h) => `- ${h}`),
+      ...copy.socialCampaign.hooks.map((h) => `- ${h}`),
       '',
-      '### Primary Text',
-      ...copy.metaAds.primaryTexts.map((t, i) => `${i + 1}. ${t}`),
+      '### Primary Copy',
+      ...copy.socialCampaign.primaryTexts.map((t, i) => `${i + 1}. ${t}`),
       '',
-      `CTA: ${copy.metaAds.callToAction}`,
+      `CTA: ${copy.socialCampaign.callToAction}`,
       '',
       '## SEO Article Outline',
       `Title: ${copy.seoOutline.title}`,
@@ -129,7 +129,7 @@ export function AnalyticsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `signalpipe-ad-copy-${new Date().toISOString().slice(0, 10)}.md`;
+    a.download = `signalpipe-campaign-copy-${new Date().toISOString().slice(0, 10)}.md`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -142,13 +142,13 @@ export function AnalyticsPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="space-y-1.5 max-w-2xl">
           <p className="text-xs font-medium text-blue-700">
-            Step 5 · Cross-Platform Funnel &amp; Ad Copy Generator
+            Step 5 · Cross-Platform Funnel &amp; Content Intelligence
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Inbound + Outbound Funnel Intelligence
+            Community, LMS &amp; Search Funnel Intelligence
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Measure Comment-to-DM conversion velocity, track leads routed into n8n/WhatsApp, and transform clustered audience pain points into ready-to-launch Google Ads, Meta Ads, and SEO outlines.
+            Track high-intent buying signals across Reddit, Hacker News, Stack Exchange, Lemmy/Discourse, and Open LMS, then convert clustered audience pain points into Google Search Ads, YouTube/LinkedIn hooks, and SEO outlines.
           </p>
         </div>
 
@@ -172,32 +172,32 @@ export function AnalyticsPage() {
       {/* 4-Column Full-Width KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-lg border border-slate-200 bg-white divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
         <div className="p-5 space-y-1">
-          <p className="text-xs font-medium text-slate-500">Comment-to-DM Triggers</p>
+          <p className="text-xs font-medium text-slate-500">High-Intent Leads (&gt;= 80)</p>
           <p className="font-mono tabular-nums text-3xl font-bold text-slate-900">
-            {loading ? '—' : metrics.commentToDmTriggers}
+            {loading ? '—' : metrics.highIntentLeads}
           </p>
           <p className="text-xs text-slate-500">
-            IG &amp; Facebook Page comment webhooks
+            Active buying &amp; tool-switching discussions
           </p>
         </div>
 
         <div className="p-5 space-y-1">
-          <p className="text-xs font-medium text-slate-500">DM &amp; Lead Reply Rate</p>
+          <p className="text-xs font-medium text-slate-500">Community Reply Rate</p>
           <p className="font-mono tabular-nums text-3xl font-bold text-slate-900">
             {loading ? '—' : `${metrics.replyRate}%`}
           </p>
           <p className="text-xs text-slate-500">
-            Within 7-day Private Reply &amp; 24h DM windows
+            Threads answered or logged in Action Desk
           </p>
         </div>
 
         <div className="p-5 space-y-1">
-          <p className="text-xs font-medium text-slate-500">Sent to n8n / WhatsApp</p>
+          <p className="text-xs font-medium text-slate-500">Recurring Pain Clusters</p>
           <p className="font-mono tabular-nums text-3xl font-bold text-emerald-700">
-            {loading ? '—' : metrics.n8nForwarded}
+            {loading ? '—' : metrics.activePainClusters}
           </p>
           <p className="text-xs text-slate-500">
-            Qualified webhook dispatches &amp; escalations
+            Themes ready for Google Ads, blogs &amp; video
           </p>
         </div>
 
@@ -216,9 +216,9 @@ export function AnalyticsPage() {
       <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">
-            Channel Conversion &amp; Rate-Limit Health
+            Channel Signal Volume &amp; Rate-Limit Health
           </h2>
-          <span className="text-xs text-slate-500">Active Inbound &amp; Outbound Connectors</span>
+          <span className="text-xs text-slate-500">Active Community &amp; Open LMS Connectors</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -226,11 +226,11 @@ export function AnalyticsPage() {
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                 <th className="py-3 px-6">Channel</th>
-                <th className="py-3 px-4">Mode</th>
+                <th className="py-3 px-4">Connection</th>
                 <th className="py-3 px-4 text-right">Captured</th>
                 <th className="py-3 px-4 text-right">Avg. Intent</th>
-                <th className="py-3 px-4 text-right">Auto-Replied</th>
-                <th className="py-3 px-4 text-right">n8n Routed</th>
+                <th className="py-3 px-4 text-right">High-Intent</th>
+                <th className="py-3 px-4 text-right">Replied</th>
                 <th className="py-3 px-6 text-right">Rate-Limit Headroom</th>
               </tr>
             </thead>
@@ -239,7 +239,7 @@ export function AnalyticsPage() {
                 <tr key={row.slug} className="hover:bg-slate-50/70">
                   <td className="py-3.5 px-6 font-medium text-slate-900">{row.name}</td>
                   <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
-                    {row.channelType === 'INBOUND_WEBHOOK' ? 'Inbound Webhook' : 'Outbound API'}
+                    {row.connectionMode}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900">
                     {row.capturedCount}
@@ -247,16 +247,16 @@ export function AnalyticsPage() {
                   <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900">
                     {row.avgIntentScore}/100
                   </td>
-                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700">
-                    {row.autoRepliedCount}
-                  </td>
                   <td className="py-3.5 px-4 text-right font-mono tabular-nums text-emerald-700 font-medium">
-                    {row.sentToN8nCount}
+                    {row.highIntentCount}
+                  </td>
+                  <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700">
+                    {row.repliedCount}
                   </td>
                   <td className="py-3.5 px-6 text-right font-mono tabular-nums text-slate-600">
                     {row.rateLimitRemaining !== null && row.rateLimitMax !== null
                       ? `${row.rateLimitRemaining.toLocaleString()} / ${row.rateLimitMax.toLocaleString()}`
-                      : 'Nominal'}
+                      : 'Open API'}
                   </td>
                 </tr>
               ))}
@@ -369,7 +369,7 @@ export function AnalyticsPage() {
                 Turn real audience phrasing into launch-ready campaigns
               </p>
               <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                Click &ldquo;Generate Ads &amp; SEO Outline&rdquo; above to synthesize the selected cluster&apos;s verbatim quotes into character-counted Google Search Ads, Meta Ads primary copy, and a structured SEO article brief.
+                Click &ldquo;Generate Ads &amp; SEO Outline&rdquo; above to synthesize the selected cluster&apos;s verbatim quotes into character-counted Google Search Ads, YouTube/LinkedIn/X hooks, and a structured SEO article brief.
               </p>
             </div>
           ) : (
@@ -420,29 +420,29 @@ export function AnalyticsPage() {
                 </div>
               </div>
 
-              {/* Meta Ads */}
+              {/* YouTube / LinkedIn / X Social Hooks & Copy */}
               <div className="pt-6 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-slate-900">
-                    Meta Ads (Hooks &amp; Primary Text)
+                    YouTube / LinkedIn / X Social Hooks &amp; Copy
                   </h3>
                   <span className="text-xs font-medium text-blue-700">
-                    CTA: {generatedCopy.metaAds.callToAction}
+                    CTA: {generatedCopy.socialCampaign.callToAction}
                   </span>
                 </div>
                 <div className="space-y-2">
                   <p className="text-[11px] font-medium text-slate-500">Opening Hooks</p>
                   <ul className="list-disc pl-5 space-y-1 text-xs text-slate-800">
-                    {generatedCopy.metaAds.hooks.map((hook, i) => (
+                    {generatedCopy.socialCampaign.hooks.map((hook, i) => (
                       <li key={i}>{hook}</li>
                     ))}
                   </ul>
                 </div>
                 <div className="space-y-2">
                   <p className="text-[11px] font-medium text-slate-500">
-                    Primary Text Variations
+                    Primary Copy Variations
                   </p>
-                  {generatedCopy.metaAds.primaryTexts.map((txt, i) => (
+                  {generatedCopy.socialCampaign.primaryTexts.map((txt, i) => (
                     <p
                       key={i}
                       className="rounded-md bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 leading-relaxed"
@@ -478,7 +478,7 @@ export function AnalyticsPage() {
 
       {/* Keyword Series & Post / Blog / Video Generator */}
       <KeywordSeriesStudio
-        initialKeyword={selectedCluster?.theme ?? 'webhook automation alternative'}
+        initialKeyword={selectedCluster?.theme ?? 'self-hosted analytics alternative'}
       />
     </div>
   );

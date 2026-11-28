@@ -36,24 +36,19 @@ export interface LeadAnalysisResult {
 }
 
 export async function analyzeLeadWithGemini(
-  item: Pick<CapturedItemRecord, 'platformSlug' | 'eventType' | 'authorUsername' | 'title' | 'body' | 'matchedKeyword'>
+  item: Pick<
+    CapturedItemRecord,
+    'platformSlug' | 'eventType' | 'authorUsername' | 'title' | 'body' | 'matchedKeyword'
+  >
 ): Promise<LeadAnalysisResult> {
   const ai = getGeminiClient();
 
-  const isMeta =
-    item.eventType === 'IG_COMMENT' ||
-    item.eventType === 'IG_DM' ||
-    item.eventType === 'FB_COMMENT' ||
-    item.eventType === 'FB_DM';
-
-  const replyStyleGuide = isMeta
-    ? 'Provide 3 replies with styles: "Public Comment Reply" (short, non-spammy acknowledgement), "Private DM Reply" (helpful 1-time private reply within 7-day Meta window), and "Direct DM Reply" (conversational 24-hour messaging reply).'
-    : 'Provide 3 replies with styles: "Helpful Peer Answer" (genuinely helpful, zero hard sell), "Soft Resource Mention" (value-first answer with subtle relevant resource note), and "Clarifying Question" (brief question to understand requirements).';
+  const replyStyleGuide =
+    'Provide 3 replies with styles: "Helpful Peer Answer" (genuinely helpful, zero hard sell), "Soft Resource Mention" (value-first answer with subtle relevant resource note), and "Clarifying Question" (brief question to understand requirements).';
 
   const prompt = [
-    `Analyze this inbound/outbound social signal for B2B marketing & lead qualification:`,
+    `Analyze this community or LMS signal for B2B lead qualification and SEO content intelligence:`,
     `Platform: ${item.platformSlug}`,
-    `Event Type: ${item.eventType}`,
     `Author: ${item.authorUsername}`,
     item.title ? `Title: ${item.title}` : '',
     item.matchedKeyword ? `Matched Keyword: ${item.matchedKeyword}` : '',
@@ -61,9 +56,9 @@ export async function analyzeLeadWithGemini(
     '',
     'Requirements:',
     '- intentScore: integer from 0 to 100 indicating commercial buying or urgent problem-solving intent.',
-    '- intentCategory: one of "Hot Lead", "Pricing Inquiry", "Competitor Switch", "Support", "Content Gap", "Spam", or "General Inquiry".',
+    '- intentCategory: one of "Hot Lead", "Pricing Inquiry", "Competitor Switch", "Support", "Content Gap", "LMS Training Demand", or "General Inquiry".',
     '- aiSummary: 1 concise sentence summarizing the prospect need.',
-    '- aiBullets: exactly 3 concise bullets covering (1) User Intent, (2) Urgency/Window, (3) Suggested Next Step.',
+    '- aiBullets: exactly 3 concise bullets covering (1) User Intent, (2) Context / Urgency, (3) Suggested Next Step.',
     '- painPoints: 1 to 3 crisp audience pain points extracted verbatim/tightly from the text.',
     `- suggestedReplies: ${replyStyleGuide}`,
   ]
@@ -75,7 +70,7 @@ export async function analyzeLeadWithGemini(
     contents: prompt,
     config: {
       systemInstruction:
-        'You are a senior B2B marketing intelligence analyst and compliant social engagement strategist. Return strictly valid JSON matching the schema. Keep replies authentic, human, compliant with Meta/community guidelines, and value-first.',
+        'You are a senior B2B marketing intelligence analyst and community engagement strategist. Return strictly valid JSON matching the schema. Keep replies authentic, human, compliant with forum guidelines, and value-first.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -148,7 +143,7 @@ export async function clusterPainPointsWithGemini(
 
   const response = await ai.models.generateContent({
     model: GEMINI_MODEL,
-    contents: `Cluster the following captured comments, DMs, and forum threads into 4 distinct recurring audience pain-point themes:\n\n${digest}`,
+    contents: `Cluster the following captured community posts, Q&A questions, and LMS signals into 4 distinct recurring audience pain-point themes:\n\n${digest}`,
     config: {
       systemInstruction:
         'You are a product marketing intelligence engine. Group audience messages into crisp, actionable pain-point clusters with accurate frequency estimates, channels represented, average intent score, and verbatim short quotes from the input.',
@@ -194,13 +189,13 @@ export async function generateAdCopyWithGemini(
   const ai = getGeminiClient();
 
   const prompt = [
-    `Convert this recurring audience pain point and verbatim buyer language into ready-to-launch marketing assets:`,
+    `Convert this recurring audience pain point and verbatim buyer language into ready-to-launch search & content marketing assets:`,
     `Pain Point Theme: ${clusterTheme}`,
     `Verbatim Audience Quotes:\n${sampleQuotes.map((q) => `- "${q}"`).join('\n')}`,
     '',
     'Produce:',
     '1. googleSearchAds: 5 concise headlines (strictly under 30 characters each) and 3 descriptions (strictly under 90 characters each).',
-    '2. metaAds: 3 scroll-stopping hooks, 2 primary text variations, and 1 CTA label.',
+    '2. socialCampaign: 3 scroll-stopping opening hooks for YouTube / LinkedIn / X, 2 primary post variations, and 1 clear CTA label.',
     '3. seoOutline: 1 compelling SEO article title, 5 long-tail target keywords, and 5 structured H2 section headings.',
   ].join('\n');
 
@@ -209,7 +204,7 @@ export async function generateAdCopyWithGemini(
     contents: prompt,
     config: {
       systemInstruction:
-        'You are a direct-response performance marketer and technical SEO strategist. Mirror the exact voice of the customer without fluff or buzzwords.',
+        'You are a direct-response search marketer and technical SEO strategist. Mirror the exact voice of the customer without fluff or buzzwords.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -223,7 +218,7 @@ export async function generateAdCopyWithGemini(
             },
             required: ['headlines', 'descriptions'],
           },
-          metaAds: {
+          socialCampaign: {
             type: Type.OBJECT,
             properties: {
               hooks: { type: Type.ARRAY, items: { type: Type.STRING } },
@@ -242,7 +237,7 @@ export async function generateAdCopyWithGemini(
             required: ['title', 'targetKeywords', 'h2Sections'],
           },
         },
-        required: ['clusterTheme', 'googleSearchAds', 'metaAds', 'seoOutline'],
+        required: ['clusterTheme', 'googleSearchAds', 'socialCampaign', 'seoOutline'],
       },
     },
   });
@@ -274,16 +269,16 @@ export async function expandKeywordSeriesWithGemini(params: {
     '1. seedKeyword: the exact seed keyword.',
     '2. platformContext: concise label of the platform/channel focus.',
     '3. coreProblemSummary: 1-2 crisp sentences explaining the real-life pain behind this keyword.',
-    '4. relatedKeywords: 8 to 10 high-intent related search/hunting keywords people type when experiencing this exact problem (suitable for Reddit, Stack Exchange, Hacker News listening AND Google SEO).',
+    '4. relatedKeywords: 8 to 10 high-intent related search/hunting keywords people type when experiencing this exact problem (suitable for Google, Bing, Yahoo, YouTube SEO AND Reddit / Stack Exchange / Hacker News listening).',
     '5. askedQuestions: 6 to 8 specific real-life questions people ask around this keyword. Each item needs:',
     '   - question: the exact question a real user asks',
     '   - searchKeyword: the short search phrase matching that question',
     '   - intentStage: strictly one of "Problem Aware", "Solution Seeking", "Competitor Comparison", "Ready to Buy"',
-    '   - recommendedPlatform: where this question appears most (e.g. "Reddit", "Stack Exchange", "Hacker News", "Google SEO", "Instagram / YouTube")',
+    '   - recommendedPlatform: where this question appears most (e.g. "Google Search", "YouTube", "Reddit", "Stack Exchange", "Hacker News")',
     '6. contentBlueprints:',
-    '   - communityPost: { title, angle, outlinePoints (4 concise bullet points for a helpful, non-spammy Reddit/Discourse/Bluesky post solving the problem) }',
+    '   - communityPost: { title, angle, outlinePoints (4 concise bullet points for a helpful, non-spammy Reddit/Discourse/HN post solving the problem) }',
     '   - seoBlog: { title, slug (kebab-case URL slug), targetKeyword, h2Sections (5 structured H2 headings for a problem-solution article on your own website) }',
-    '   - shortVideo: { hook (3-second opening hook), scriptBeats (4 concise beats for a 30-45s IG Reel/YouTube Short), ctaCommentKeyword (1 uppercase trigger word like GUIDE or FIX for Comment-to-DM automation) }',
+    '   - shortVideo: { hook (3-second opening hook), scriptBeats (4 concise beats for a 30-45s YouTube Short / tutorial clip), ctaPrompt (clear call-to-action directing viewers to the full guide or free tool on your website) }',
   ]
     .filter(Boolean)
     .join('\n');
@@ -293,7 +288,7 @@ export async function expandKeywordSeriesWithGemini(params: {
     contents: prompt,
     config: {
       systemInstruction:
-        'You are a senior B2B growth marketer, community strategist, and technical SEO architect. Generate specific, high-intent, authentic keywords, questions, and practical Post/Blog/Video blueprints tailored to solving real problems.',
+        'You are a senior B2B growth marketer, search strategist, and technical SEO architect. Generate specific, high-intent, authentic keywords, questions, and practical Post/Blog/Video blueprints tailored to solving real problems.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -345,9 +340,9 @@ export async function expandKeywordSeriesWithGemini(params: {
                 properties: {
                   hook: { type: Type.STRING },
                   scriptBeats: { type: Type.ARRAY, items: { type: Type.STRING } },
-                  ctaCommentKeyword: { type: Type.STRING },
+                  ctaPrompt: { type: Type.STRING },
                 },
-                required: ['hook', 'scriptBeats', 'ctaCommentKeyword'],
+                required: ['hook', 'scriptBeats', 'ctaPrompt'],
               },
             },
             required: ['communityPost', 'seoBlog', 'shortVideo'],
@@ -380,4 +375,3 @@ export async function expandKeywordSeriesWithGemini(params: {
     generatedAt: new Date().toISOString(),
   };
 }
-

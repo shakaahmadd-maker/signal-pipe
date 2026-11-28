@@ -4,6 +4,7 @@ import { AnalyticsPage } from './pages/AnalyticsPage.tsx';
 import { DataSchemaPage } from './pages/DataSchemaPage.tsx';
 import { LiveWorkspacePage } from './pages/LiveWorkspacePage.tsx';
 import { PlatformsPage } from './pages/PlatformsPage.tsx';
+import { SearchKeywordsPage } from './pages/SearchKeywordsPage.tsx';
 import { UseCasesPage } from './pages/UseCasesPage.tsx';
 
 export default function App() {
@@ -11,6 +12,14 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/platforms" replace />} />
+        <Route
+          path="/search-keywords"
+          element={
+            <AppShell>
+              <SearchKeywordsPage />
+            </AppShell>
+          }
+        />
         <Route
           path="/platforms"
           element={

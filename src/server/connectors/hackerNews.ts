@@ -39,7 +39,7 @@ function scoreHeuristicIntent(text: string): { score: number; category: string }
   if (/ask hn|how do you|anyone using|need help|struggling/.test(lower)) {
     score += 14;
   }
-  if (/saas|b2b|crm|whatsapp|instagram|automation|postgres/.test(lower)) {
+  if (/saas|b2b|crm|seo|analytics|automation|postgres/.test(lower)) {
     score += 8;
   }
   const capped = Math.min(96, Math.max(35, score));
@@ -52,17 +52,26 @@ function scoreHeuristicIntent(text: string): { score: number; category: string }
   return { score: capped, category };
 }
 
+export type HackerNewsPostType = 'ask_hn' | 'show_hn' | 'all';
+
 export async function pollHackerNewsLive(
-  query = 'webhook OR self-hosted OR social listening OR n8n',
-  limit = 6
+  query = 'alternative OR looking for OR recommendations OR automation',
+  limit = 6,
+  postType: HackerNewsPostType = 'all'
 ): Promise<{
   items: CapturedItemRecord[];
   rateLimitRemaining: number | null;
   sourceUrl: string;
 }> {
+  const tagsParam =
+    postType === 'ask_hn'
+      ? 'ask_hn'
+      : postType === 'show_hn'
+      ? 'show_hn'
+      : '(story,ask_hn)';
   const params = new URLSearchParams({
     query,
-    tags: '(story,ask_hn)',
+    tags: tagsParam,
     hitsPerPage: String(Math.min(Math.max(limit, 1), 15)),
   });
   const sourceUrl = `https://hn.algolia.com/api/v1/search_by_date?${params.toString()}`;
@@ -122,8 +131,6 @@ export async function pollHackerNewsLive(
           text: 'Are you optimizing primarily for real-time webhook alerting or periodic community research?',
         },
       ],
-      messagingWindowExpiresAt: null,
-      privateReplySent: false,
       status: 'NEW',
       publishedAt: hit.created_at || nowIso,
       capturedAt: nowIso,

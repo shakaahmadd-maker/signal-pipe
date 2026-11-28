@@ -94,10 +94,10 @@ export function KeywordSeriesStudio({
       `Target Keyword: ${data.contentBlueprints.seoBlog.targetKeyword}`,
       ...data.contentBlueprints.seoBlog.h2Sections.map((h2) => `- H2: ${h2}`),
       '',
-      `## 3. Short Video Script (Reels / Shorts)`,
+      `## 3. Short Video Script (YouTube Shorts / Tutorial Clip)`,
       `Hook: ${data.contentBlueprints.shortVideo.hook}`,
       ...data.contentBlueprints.shortVideo.scriptBeats.map((b, i) => `${i + 1}. ${b}`),
-      `Comment-to-DM Trigger Keyword: ${data.contentBlueprints.shortVideo.ctaCommentKeyword}`,
+      `Call to Action: ${data.contentBlueprints.shortVideo.ctaPrompt}`,
     ].join('\n');
   };
 
@@ -201,7 +201,7 @@ export function KeywordSeriesStudio({
               type="text"
               value={productContext}
               onChange={(e) => setProductContext(e.target.value)}
-              placeholder="e.g. Self-hosted automation & Meta lead hub"
+              placeholder="e.g. Self-hosted automation & SEO lead hub"
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900"
             />
           </div>
@@ -514,9 +514,9 @@ export function KeywordSeriesStudio({
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-medium text-slate-500">
-                        IG Reels / YouTube Shorts · Meta Comment-to-DM Keyword:{' '}
-                        <span className="font-mono font-semibold text-blue-700">
-                          {series.contentBlueprints.shortVideo.ctaCommentKeyword}
+                        YouTube Shorts / Tutorial Clip · CTA:{' '}
+                        <span className="font-medium text-blue-700">
+                          {series.contentBlueprints.shortVideo.ctaPrompt}
                         </span>
                       </p>
                       <h4 className="text-sm font-semibold text-slate-900 mt-0.5">
@@ -530,7 +530,7 @@ export function KeywordSeriesStudio({
                           'video',
                           `Hook: ${series.contentBlueprints.shortVideo.hook}\n\n${series.contentBlueprints.shortVideo.scriptBeats
                             .map((b, i) => `Beat ${i + 1}: ${b}`)
-                            .join('\n')}\n\nCTA: Comment "${series.contentBlueprints.shortVideo.ctaCommentKeyword}" for the full solution.`
+                            .join('\n')}\n\nCTA: ${series.contentBlueprints.shortVideo.ctaPrompt}`
                         )
                       }
                       className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap"

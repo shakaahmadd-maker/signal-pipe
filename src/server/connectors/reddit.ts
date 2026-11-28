@@ -166,8 +166,6 @@ export async function pollRedditLive(
           text: 'Are you looking for an open/self-hosted setup or a managed SaaS?',
         },
       ],
-      messagingWindowExpiresAt: null,
-      privateReplySent: false,
       status: 'NEW',
       publishedAt: post.created_utc ? new Date(post.created_utc * 1000).toISOString() : nowIso,
       capturedAt: nowIso,

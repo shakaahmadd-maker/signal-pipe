@@ -8,6 +8,7 @@ import {
   Database,
   FileCode2,
   GitBranch,
+  Globe,
   Layers,
   Menu,
   Radio,
@@ -25,7 +26,7 @@ const SEQUENCE_STEPS = [
   {
     step: 1,
     shortLabel: 'Platforms',
-    fullLabel: '01. Platforms & Webhooks',
+    fullLabel: '01. Platforms & Channels',
     subtitle: 'Which Platform',
     match: (path: string) => path === '/platforms',
     to: () => '/platforms',
@@ -64,7 +65,7 @@ export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const params = useParams<{ slug?: string }>();
-  const activeSlug = params.slug || 'instagram-graph';
+  const activeSlug = params.slug || 'reddit';
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [blueprintOpen, setBlueprintOpen] = useState(false);
@@ -93,11 +94,13 @@ export function AppShell({ children }: AppShellProps) {
 
   const currentStep =
     SEQUENCE_STEPS.find((s) => s.match(location.pathname))?.step ??
-    (location.pathname === '/analytics' ? 5 : 1);
+    (location.pathname === '/analytics' ? 5 : location.pathname === '/search-keywords' ? 0 : 1);
 
   const breadcrumbTitle =
-    location.pathname === '/analytics'
-      ? 'Analytics & Ad Copy'
+    location.pathname === '/search-keywords'
+      ? 'Search Engine Keywords'
+      : location.pathname === '/analytics'
+      ? 'Analytics & Content Copy'
       : SEQUENCE_STEPS.find((s) => s.step === currentStep)?.shortLabel ?? 'Platforms';
 
   const currentBlueprintText =
@@ -136,7 +139,29 @@ export function AppShell({ children }: AppShellProps) {
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+        {/* Dedicated Search Engine Keywords Section */}
         <div>
+          <p className="px-2.5 text-xs font-medium text-slate-500 mb-2">
+            Search Engine Research
+          </p>
+          <Link
+            to="/search-keywords"
+            className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors ${
+              location.pathname === '/search-keywords'
+                ? 'bg-blue-700 text-white'
+                : 'text-slate-800 hover:bg-blue-50 hover:text-blue-800'
+            }`}
+          >
+            <Globe
+              className={`h-4 w-4 shrink-0 ${
+                location.pathname === '/search-keywords' ? 'text-white' : 'text-blue-700'
+              }`}
+            />
+            <span className="truncate">Search Engine Keywords</span>
+          </Link>
+        </div>
+
+        <div className="border-t border-slate-200 pt-5">
           <p className="px-2.5 text-xs font-medium text-slate-500 mb-2">
             Workflow Sequence
           </p>
@@ -155,9 +180,7 @@ export function AppShell({ children }: AppShellProps) {
                   }`}
                 >
                   <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      active ? 'text-white' : 'text-slate-500'
-                    }`}
+                    className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-slate-500'}`}
                   />
                   <span className="truncate">{item.fullLabel}</span>
                 </Link>
@@ -168,7 +191,7 @@ export function AppShell({ children }: AppShellProps) {
 
         <div className="border-t border-slate-200 pt-5">
           <p className="px-2.5 text-xs font-medium text-slate-500 mb-2">
-            Platform Tabs
+            Community &amp; LMS Tabs
           </p>
           <nav className="space-y-0.5" aria-label="Platform tabs navigation">
             {PLATFORM_CATALOG.map((p) => {
@@ -187,7 +210,7 @@ export function AppShell({ children }: AppShellProps) {
                 >
                   <span className="truncate">{p.shortName}</span>
                   <span className="font-mono text-[10px] text-slate-400 shrink-0">
-                    {p.tab === 'inbound' ? 'IN' : 'OUT'}
+                    {p.connectionMode === 'No Key Needed' ? 'OPEN' : 'API'}
                   </span>
                 </Link>
               );
@@ -212,7 +235,7 @@ export function AppShell({ children }: AppShellProps) {
                 location.pathname === '/analytics' ? 'text-white' : 'text-slate-500'
               }`}
             />
-            <span className="truncate">05. Analytics &amp; Ad Copy</span>
+            <span className="truncate">05. Analytics &amp; Content Copy</span>
           </Link>
         </div>
 
@@ -232,9 +255,9 @@ export function AppShell({ children }: AppShellProps) {
       </div>
 
       <div className="border-t border-slate-200 px-5 py-3.5 text-xs text-slate-500">
-        <p className="font-medium text-slate-700">Meta &amp; API Compliance</p>
+        <p className="font-medium text-slate-700">Official Public APIs Only</p>
         <p className="mt-0.5 leading-relaxed">
-          7-day Private Reply · 24h DM window · HMAC SHA-256 verified
+          Community · Open LMS · Search Engines · Rate-limit safe
         </p>
       </div>
     </div>
@@ -260,7 +283,7 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Sticky Top Header with Breadcrumb + 4-Step Sequence Stepper + Primary CTA */}
+        {/* Sticky Top Header */}
         <header className="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-6">
           <div className="flex items-center gap-3 min-w-0">
             <button

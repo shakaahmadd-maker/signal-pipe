@@ -35,10 +35,10 @@ export class SignalPipeStore {
       const defaultFields = entry.schemaGroups.flatMap((g) =>
         g.fields.filter((f) => f.defaultEnabled).map((f) => f.key)
       );
-      const isMeta = entry.slug === 'instagram-graph' || entry.slug === 'facebook-pages';
       const isHn = entry.slug === 'hacker-news';
       const isReddit = entry.slug === 'reddit';
-      const isN8n = entry.slug === 'n8n-whatsapp';
+      const isSe = entry.slug === 'stack-exchange';
+      const isNoKey = entry.connectionMode === 'No Key Needed';
 
       this.platforms.set(entry.slug, {
         id: `plat_${entry.slug}`,
@@ -47,290 +47,133 @@ export class SignalPipeStore {
         channelType: entry.channelType,
         authType: entry.authType,
         connectionMode: entry.connectionMode,
-        webhookVerifyTokenConfigured: isMeta ? Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN || true) : false,
-        credentialsConfigured:
-          isHn ||
-          (isMeta && Boolean(process.env.META_PAGE_ACCESS_TOKEN)) ||
-          (isN8n && Boolean(process.env.N8N_LEAD_WEBHOOK_URL)) ||
-          isReddit,
+        credentialsConfigured: isNoKey || isReddit,
         selectedFields: defaultFields,
-        rateLimitRemaining: isMeta ? 186 : isReddit ? 92 : isHn ? 9940 : 195,
-        rateLimitMax: isMeta ? 200 : isReddit ? 100 : isHn ? 10000 : 200,
+        rateLimitRemaining: isHn ? 9940 : isReddit ? 92 : isSe ? 294 : 195,
+        rateLimitMax: isHn ? 10000 : isReddit ? 100 : isSe ? 300 : 200,
         rateLimitResetAt: hoursFromNow(0.85),
         windowSummary: entry.windowSummary,
-        isActive: isMeta || isHn || isReddit || isN8n || entry.slug === 'stack-exchange',
+        isActive: isNoKey || isReddit,
         updatedAt: nowIso,
       });
     }
 
     this.rules = [
       {
-        id: 'rule_ig_comment_dm',
-        name: 'IG Reel Comment-to-DM Funnel (GUIDE / LINK / PRICE)',
-        platformSlug: 'instagram-graph',
-        useCaseType: 'COMMENT_TO_DM_FUNNEL',
-        triggerEvent: 'COMMENT',
-        matchMode: 'CONTAINS_ANY',
-        targetScope: ['ALL_POSTS', '17994827162534011'],
-        includeKeywords: ['GUIDE', 'LINK', 'PRICE', 'INFO', 'DEMO'],
-        excludeKeywords: ['spam', 'collab', 'promo'],
-        publicReplyTemplates: [
-          'Just sent the full walkthrough to your DMs, @{username}!',
-          'Check your message requests @{username} — dropped the link for you.',
-          'Sent over the guide right now @{username}. Let us know if you want the n8n template too!',
-        ],
-        privateDmTemplate:
-          'Hey @{username}, thanks for commenting "{keyword}"! Here is our self-hosted webhook & social listening guide: https://your-domain.com/guide — reply here if you want to connect your WhatsApp intake.',
-        forwardToN8nWebhook: true,
-        n8nMinIntentScore: 75,
-        n8nWebhookUrl: process.env.N8N_LEAD_WEBHOOK_URL || null,
-        isActive: true,
-        createdAt: hoursAgo(48),
-      },
-      {
-        id: 'rule_fb_dm_triage',
-        name: 'Facebook Page DM & Click-to-Messenger Triage',
-        platformSlug: 'facebook-pages',
-        useCaseType: 'INBOUND_DM_TRIAGE',
-        triggerEvent: 'DM',
-        matchMode: 'CONTAINS_ANY',
-        targetScope: ['INBOX_ALL'],
-        includeKeywords: ['pricing', 'agency', 'whatsapp', 'n8n', 'license'],
-        excludeKeywords: ['unsubscribe'],
-        publicReplyTemplates: [],
-        privateDmTemplate:
-          'Thanks for reaching out @{username}! Are you rolling this out for an agency team or a single brand? Happy to share workspace pricing.',
-        forwardToN8nWebhook: true,
-        n8nMinIntentScore: 70,
-        n8nWebhookUrl: process.env.N8N_LEAD_WEBHOOK_URL || null,
-        isActive: true,
-        createdAt: hoursAgo(36),
-      },
-      {
-        id: 'rule_reddit_hn_buyers',
-        name: 'High-Intent SaaS & Self-Hosted Webhook Buyer Discovery',
+        id: 'rule_reddit_buyers',
+        name: 'High-Intent SaaS & Self-Hosted Tool Buyer Discovery',
         platformSlug: 'reddit',
         useCaseType: 'OUTBOUND_BUYER_DISCOVERY',
         triggerEvent: 'POST_SEARCH',
         matchMode: 'CONTAINS_ANY',
-        targetScope: ['r/SaaS', 'r/marketing', 'r/n8n', 'ask_hn'],
-        includeKeywords: ['alternative to', 'looking for recommendations', 'comment-to-dm', 'webhook', 'self-hosted'],
+        targetScope: ['r/SaaS', 'r/marketing', 'r/entrepreneur'],
+        includeKeywords: [
+          'alternative to',
+          'looking for recommendations',
+          'self-hosted',
+          'workflow automation',
+          'lead generation',
+        ],
         excludeKeywords: ['hiring', 'crypto'],
-        publicReplyTemplates: [],
-        privateDmTemplate: null,
-        forwardToN8nWebhook: true,
-        n8nMinIntentScore: 80,
-        n8nWebhookUrl: process.env.N8N_LEAD_WEBHOOK_URL || null,
+        minIntentScore: 80,
+        isActive: true,
+        createdAt: hoursAgo(36),
+      },
+      {
+        id: 'rule_hn_ask',
+        name: 'Ask HN Founder Tool & SEO Question Hunter',
+        platformSlug: 'hacker-news',
+        useCaseType: 'SEO_CONTENT_GAP',
+        triggerEvent: 'POST_SEARCH',
+        matchMode: 'CONTAINS_ANY',
+        targetScope: ['ask_hn'],
+        includeKeywords: ['recommend', 'alternative', 'social listening', 'seo', 'keyword'],
+        excludeKeywords: ['who is hiring'],
+        minIntentScore: 75,
         isActive: true,
         createdAt: hoursAgo(24),
+      },
+      {
+        id: 'rule_se_seo',
+        name: 'Stack Exchange Unanswered SEO & Integration Questions',
+        platformSlug: 'stack-exchange',
+        useCaseType: 'SEO_CONTENT_GAP',
+        triggerEvent: 'POST_SEARCH',
+        matchMode: 'CONTAINS_ANY',
+        targetScope: ['webmasters', 'stackoverflow', 'wordpress'],
+        includeKeywords: ['indexing', 'ranking', 'webhook', 'organic traffic', 'schema'],
+        excludeKeywords: ['homework'],
+        minIntentScore: 70,
+        isActive: true,
+        createdAt: hoursAgo(18),
       },
     ];
 
     this.items = [
       {
-        id: 'item_ig_comment_01',
-        externalId: '18024958173920144',
-        parentExternalId: '17994827162534011',
-        platformSlug: 'instagram-graph',
-        ruleId: 'rule_ig_comment_dm',
-        eventType: 'IG_COMMENT',
-        senderId: '69823410928374',
-        authorUsername: 'mira.growth',
-        title: 'Reel Comment · Meta Webhook Setup Walkthrough',
-        body: 'GUIDE please! We run 4 ecommerce brands and want Comment-to-DM wired straight into our n8n WhatsApp intake without per-contact pricing.',
-        permalink: 'https://www.instagram.com/',
-        matchedKeyword: 'GUIDE',
-        intentScore: 93,
-        intentCategory: 'Hot Lead',
-        aiSummary:
-          'Multi-brand ecommerce operator explicitly requesting the setup guide and n8n/WhatsApp integration.',
-        aiBullets: [
-          'Intent: Ready-to-evaluate buyer managing 4 ecommerce brands seeking self-hosted Comment-to-DM.',
-          'Window: Eligible for 1-time Private Reply DM (6d 22h remaining in Meta 7-day comment window).',
-          'Next step: Fire Public + Private Reply with guide link and forward lead to n8n WhatsApp coordinator.',
-        ],
-        painPoints: [
-          'Per-contact SaaS pricing scales too fast for multi-brand teams',
-          'Need direct Comment-to-DM routing into n8n and WhatsApp Business Cloud',
-        ],
-        suggestedReplies: [
-          {
-            style: 'Public Comment Reply',
-            text: 'Just sent the multi-brand walkthrough to your DMs, @mira.growth!',
-          },
-          {
-            style: 'Private DM Reply',
-            text: 'Hey @mira.growth! Here is the self-hosted Comment-to-DM + n8n WhatsApp guide. Since you run 4 brands, happy to show how one Dokploy container handles multiple IG accounts without per-contact fees.',
-          },
-          {
-            style: 'Direct DM Reply',
-            text: 'Happy to share the n8n JSON blueprint too once you reply here — which WhatsApp provider are you using?',
-          },
-        ],
-        messagingWindowExpiresAt: hoursFromNow(166),
-        privateReplySent: false,
-        status: 'NEW',
-        publishedAt: hoursAgo(2),
-        capturedAt: hoursAgo(2),
-      },
-      {
-        id: 'item_ig_dm_02',
-        externalId: 'aWdfZAG1faXRlbToxOklHTWVzc2FnZTAy',
-        parentExternalId: '120214889304110221',
-        platformSlug: 'instagram-graph',
-        ruleId: 'rule_ig_comment_dm',
-        eventType: 'IG_DM',
-        senderId: '77192837465102',
-        authorUsername: 'tomas.revops',
-        title: 'Direct Message · Click-to-Direct Ad Referral',
-        body: 'Saw your ad about self-hosted Instagram webhooks. Does your handler check X-Hub-Signature-256 and track the 24-hour DM window automatically? Looking to migrate this week.',
-        permalink: 'https://www.instagram.com/direct/inbox/',
-        matchedKeyword: 'webhook',
-        intentScore: 95,
-        intentCategory: 'Pricing Inquiry',
-        aiSummary:
-          'Technical RevOps buyer arriving from Click-to-Direct ad asking about Meta security compliance and immediate migration.',
-        aiBullets: [
-          'Intent: High-urgency technical buyer evaluating migration timeline this week.',
-          'Window: 21h 45m remaining inside Meta 24-hour user-initiated DM messaging window.',
-          'Next step: Confirm HMAC SHA-256 + 24h window enforcement in DM and escalate to WhatsApp sales.',
-        ],
-        painPoints: [
-          'Compliance anxiety around Meta 24-hour messaging windows and HMAC signature verification',
-          'Urgent need to migrate off brittle webhook scripts',
-        ],
-        suggestedReplies: [
-          {
-            style: 'Direct DM Reply',
-            text: 'Yes @tomas.revops — every POST to /api/webhooks/meta verifies X-Hub-Signature-256 with timing-safe HMAC SHA-256, and every DM tracks its exact 24-hour reply cutoff. Want our Dokploy deployment checklist?',
-          },
-          {
-            style: 'Soft Resource Mention',
-            text: 'We built both X-Hub-Signature-256 verification and automatic 7-day / 24-hour window guards into the core handler. Happy to walk through it on a quick call or send the schema docs.',
-          },
-          {
-            style: 'Clarifying Question',
-            text: 'Awesome timing — how many IG Business accounts and Facebook Pages are you migrating over?',
-          },
-        ],
-        messagingWindowExpiresAt: hoursFromNow(21.75),
-        privateReplySent: false,
-        status: 'NEW',
-        publishedAt: hoursAgo(2.25),
-        capturedAt: hoursAgo(2.25),
-      },
-      {
-        id: 'item_fb_comment_03',
-        externalId: '104829103847192_88219401234',
-        parentExternalId: '104829103847192_4410293847',
-        platformSlug: 'facebook-pages',
-        ruleId: 'rule_fb_dm_triage',
-        eventType: 'FB_COMMENT',
-        senderId: '91827364551029',
-        authorUsername: 'Daniel Kowalski',
-        title: 'Facebook Page Post Comment · Agency Automation Post',
-        body: 'PRICE for agency multi-brand license? We need 5 client workspaces with Facebook Page feed comments triggering WhatsApp alerts.',
-        permalink: 'https://www.facebook.com/',
-        matchedKeyword: 'PRICE',
-        intentScore: 89,
-        intentCategory: 'Pricing Inquiry',
-        aiSummary:
-          'Agency owner requesting pricing for 5 client workspaces connecting Facebook Page comments to WhatsApp.',
-        aiBullets: [
-          'Intent: Clear commercial inquiry for a 5-workspace agency deployment.',
-          'Window: Private Reply already auto-dispatched; monitor Messenger for reply.',
-          'Next step: Forward qualified lead summary to n8n / WhatsApp intake for agency quote.',
-        ],
-        painPoints: [
-          'Agencies need multi-workspace isolation for client Facebook Pages',
-          'Manual monitoring of ad comments causes slow lead response times',
-        ],
-        suggestedReplies: [
-          {
-            style: 'Public Comment Reply',
-            text: 'Just sent the 5-workspace agency breakdown straight to your Messenger, Daniel!',
-          },
-          {
-            style: 'Private DM Reply',
-            text: 'Hi Daniel — thanks for asking about our agency setup! Because you self-host on your own VPS, you can connect all 5 client Pages and route qualified comments directly to your WhatsApp intake.',
-          },
-          {
-            style: 'Clarifying Question',
-            text: 'Are all 5 client Pages already verified under your Facebook Business Portfolio?',
-          },
-        ],
-        messagingWindowExpiresAt: hoursFromNow(161),
-        privateReplySent: true,
-        status: 'AUTO_REPLIED',
-        publishedAt: hoursAgo(7),
-        capturedAt: hoursAgo(7),
-      },
-      {
-        id: 'item_reddit_04',
+        id: 'item_reddit_01',
         externalId: 't3_1h8k2p9',
         parentExternalId: 'r/SaaS',
         platformSlug: 'reddit',
-        ruleId: 'rule_reddit_hn_buyers',
+        ruleId: 'rule_reddit_buyers',
         eventType: 'FORUM_POST',
         senderId: null,
         authorUsername: 'u/founder_dev_ops',
-        title: 'Best alternative to ManyChat that lets me self-host on a VPS and forward to n8n?',
-        body: 'Looking for recommendations on an Instagram comment-to-DM + Reddit social listening hub we can deploy via Dokploy without per-contact pricing. Ideally includes Gemini or OpenAI lead scoring before hitting WhatsApp.',
+        title: 'Best self-hosted tool for social listening + SEO keyword discovery on a VPS?',
+        body: 'Looking for recommendations on a community listening and keyword research hub we can deploy via Dokploy without expensive per-seat SaaS pricing. Ideally scores buyer intent with Gemini and turns real questions into blog outlines.',
         permalink: 'https://www.reddit.com/r/SaaS/',
-        matchedKeyword: 'alternative to',
+        matchedKeyword: 'self-hosted',
         intentScore: 91,
         intentCategory: 'Competitor Switch',
         aiSummary:
-          'SaaS founder actively seeking a self-hosted Dokploy alternative to ManyChat with n8n + AI lead scoring.',
+          'SaaS founder actively seeking a self-hosted Dokploy alternative for community listening, AI lead scoring, and SEO content planning.',
         aiBullets: [
-          'Intent: Active competitor switcher with exact technical stack match (Dokploy + n8n + IG webhooks).',
-          'Window: Public Reddit thread (no Meta messaging limit — engage via helpful peer reply).',
-          'Next step: Draft a transparent, non-promotional peer answer covering Meta Private Replies + Dokploy.',
+          'Intent: Active evaluator tired of expensive per-seat listening & SEO SaaS subscriptions.',
+          'Channel: Public r/SaaS thread — ideal for a detailed, non-promotional peer answer.',
+          'Next step: Share a clean breakdown of official public APIs + search autocomplete clustering.',
         ],
         painPoints: [
-          'High per-contact pricing on legacy DM automation SaaS platforms',
-          'Fragmented stack between inbound Instagram comments and outbound Reddit listening',
+          'High per-seat pricing on legacy social listening & SEO platforms',
+          'Disconnected workflow between community research and blog/video creation',
         ],
         suggestedReplies: [
           {
             style: 'Helpful Peer Answer',
-            text: 'If you are already running Dokploy + n8n, the cleanest pattern is putting a thin webhook receiver in front of n8n to handle Meta X-Hub-Signature-256 verification and track the 7-day Private Reply / 24-hour DM windows in Postgres before forwarding qualified events (intent >= 75) to n8n.',
+            text: 'If you are already on Dokploy, combining official public endpoints (Algolia HN, Reddit OAuth2, Stack Exchange v2.3, and search engine suggest APIs) with a Postgres + Gemini pipeline gives you real-time question discovery without per-seat SaaS lock-in.',
           },
           {
             style: 'Soft Resource Mention',
-            text: 'Ran into the exact same per-contact pricing wall last quarter. We ended up self-hosting a Postgres + Meta Graph webhook hub on Dokploy that scores both IG comments and Reddit threads before pushing to WhatsApp via n8n. Happy to share the Prisma schema and webhook handler structure if useful.',
+            text: 'We hit the same per-seat pricing wall last quarter and moved to a self-hosted TypeScript + Postgres hub on Dokploy that pulls live Reddit/HN/Stack Exchange threads alongside Google/Yahoo/YouTube keyword suggestions. Happy to share the architecture.',
           },
           {
             style: 'Clarifying Question',
-            text: 'Are you mostly triggering off Instagram Reel comments or Click-to-DM ads? The Private Replies API has a strict 1-DM-per-comment rule within 7 days that trips up a lot of custom n8n setups.',
+            text: 'Are you mainly using the captured threads to reply directly to leads, or to feed your SEO blog and YouTube content calendar?',
           },
         ],
-        messagingWindowExpiresAt: null,
-        privateReplySent: false,
         status: 'NEW',
-        publishedAt: hoursAgo(4.5),
-        capturedAt: hoursAgo(4.5),
+        publishedAt: hoursAgo(3.5),
+        capturedAt: hoursAgo(3.5),
       },
       {
-        id: 'item_hn_05',
+        id: 'item_hn_02',
         externalId: 'hn_42219843',
         parentExternalId: 'ask_hn',
         platformSlug: 'hacker-news',
-        ruleId: 'rule_reddit_hn_buyers',
+        ruleId: 'rule_hn_ask',
         eventType: 'FORUM_POST',
         senderId: null,
         authorUsername: 'j_lin_eng',
         title: 'Ask HN: Compliant ways to listen to Reddit/HN threads and qualify leads without scraping?',
-        body: 'We want to monitor Ask HN, Stack Exchange, and a few subreddits for developer pain points and feed recurring phrases into our SEO and Google Ads copy. What official APIs and rate-limit patterns work reliably?',
+        body: 'We want to monitor Ask HN, Stack Exchange, and a few subreddits for developer pain points and feed recurring phrases into our SEO articles and Google Search Ads copy. What official APIs and rate-limit patterns work reliably?',
         permalink: 'https://news.ycombinator.com/ask',
-        matchedKeyword: 'webhook',
-        intentScore: 82,
-        intentCategory: 'Content Gap',
+        matchedKeyword: 'social listening',
+        intentScore: 86,
+        intentCategory: 'Hot Lead',
         aiSummary:
-          'Engineering lead asking for compliant, zero-scraping social listening APIs that turn thread phrases into SEO & ad copy.',
+          'Engineering lead asking for compliant, zero-scraping social listening APIs that turn thread phrases into SEO & Google Search Ads copy.',
         aiBullets: [
           'Intent: Technical decision-maker researching compliant API-first social listening workflows.',
-          'Window: Public Hacker News thread — high visibility for a detailed technical peer response.',
+          'Channel: Public Ask HN thread — high visibility for an authoritative technical peer response.',
           'Next step: Share Algolia HN + Reddit OAuth2 rate-limit header architecture.',
         ],
         painPoints: [
@@ -340,151 +183,205 @@ export class SignalPipeStore {
         suggestedReplies: [
           {
             style: 'Helpful Peer Answer',
-            text: 'For HN, hn.algolia.com/api/v1/search_by_date gives you structured JSON with zero auth and generous limits. For Reddit, pair OAuth2 with strict X-Ratelimit-Remaining and X-Ratelimit-Reset header tracking so you back off cleanly before hitting 429s.',
+            text: 'For HN, hn.algolia.com/api/v1/search_by_date gives you structured JSON with zero auth and generous limits. For Reddit, pair OAuth2 with strict X-Ratelimit-Remaining header tracking so you back off cleanly before hitting 429s.',
           },
           {
             style: 'Soft Resource Mention',
-            text: 'Sticking strictly to official read endpoints (Algolia HN, Stack Exchange v2.3, Discourse /search.json, Reddit OAuth2) keeps everything compliant. Clustering extracted pain-point phrases with structured JSON LLM outputs makes turning threads into Google Ads copy surprisingly fast.',
+            text: 'Sticking strictly to official read endpoints (Algolia HN, Stack Exchange v2.3, Discourse /search.json, Reddit OAuth2) keeps everything compliant. Clustering extracted pain-point phrases with structured JSON LLM outputs makes turning threads into Google Ads copy fast.',
           },
           {
             style: 'Clarifying Question',
-            text: 'Are you looking for real-time alerting to Slack/WhatsApp or a daily digest clustered by topic?',
+            text: 'Are you looking for real-time lead triage or a weekly clustered digest for your SEO content team?',
           },
         ],
-        messagingWindowExpiresAt: null,
-        privateReplySent: false,
         status: 'NEW',
-        publishedAt: hoursAgo(5.5),
-        capturedAt: hoursAgo(5.5),
+        publishedAt: hoursAgo(5),
+        capturedAt: hoursAgo(5),
       },
       {
-        id: 'item_fb_dm_06',
-        externalId: 'm_mid_fb_8931029',
-        parentExternalId: '104829103847192',
-        platformSlug: 'facebook-pages',
-        ruleId: 'rule_fb_dm_triage',
-        eventType: 'FB_DM',
-        senderId: '55192038471203',
-        authorUsername: 'Priya Nair',
-        title: 'Facebook Page Messenger DM',
-        body: 'Hi team, we already use n8n for WhatsApp Business Cloud. Can your hub push only leads above intent score 80 so our coordinators do not get spammed?',
-        permalink: 'https://business.facebook.com/latest/inbox/all',
-        matchedKeyword: 'whatsapp',
-        intentScore: 86,
-        intentCategory: 'Hot Lead',
+        id: 'item_se_03',
+        externalId: 'se_79204118',
+        parentExternalId: 'webmasters',
+        platformSlug: 'stack-exchange',
+        ruleId: 'rule_se_seo',
+        eventType: 'FORUM_POST',
+        senderId: null,
+        authorUsername: 'nadia_seo',
+        title: 'How to discover long-tail question keywords across Google, Bing, and YouTube before writing tutorials?',
+        body: 'Our SaaS docs rank for branded terms, but we struggle to find exact beginner questions people type into Google, Yahoo, and YouTube before they know our product name. What workflow works best to cluster those questions?',
+        permalink: 'https://webmasters.stackexchange.com/',
+        matchedKeyword: 'ranking',
+        intentScore: 84,
+        intentCategory: 'Content Gap',
         aiSummary:
-          'Existing n8n + WhatsApp Business Cloud team asking about intent-score thresholding to prevent coordinator alert fatigue.',
+          'SEO lead looking for a repeatable workflow to mine cross-engine question keywords and turn them into problem-solution tutorials.',
         aiBullets: [
-          'Intent: Qualified prospect with existing n8n + WhatsApp infrastructure.',
-          'Window: 4h 20m remaining in 24-hour Messenger window — reply urgently.',
-          'Next step: Confirm configurable intent threshold slider and dispatch test payload.',
+          'Intent: Strong content-marketing need focused on non-branded question capture.',
+          'Channel: Stack Exchange Webmasters — value-first technical answer builds trust.',
+          'Next step: Explain cross-engine autocomplete overlap + question prefix mining.',
         ],
         painPoints: [
-          'WhatsApp sales coordinators get overwhelmed by unfiltered low-intent social DMs',
-          'Need deterministic intent score gating before n8n webhook dispatch',
+          'Hard to discover non-branded beginner questions before buyers know your product',
+          'Manual keyword research across multiple search engines is slow',
         ],
         suggestedReplies: [
           {
-            style: 'Direct DM Reply',
-            text: 'Hi Priya! Yes — every automation rule includes an Intent Score threshold (default 75, adjustable up to 95) so only high-intent leads trigger your n8n WhatsApp webhook.',
-          },
-          {
-            style: 'Soft Resource Mention',
-            text: 'Exactly what we built the threshold filter for. You can also test your n8n webhook envelope right from the Live Action Desk before going live.',
+            style: 'Helpful Peer Answer',
+            text: 'Querying prefix modifiers ("how to", "best", "alternative", "why") across Google, Yahoo, Bing/DuckDuckGo, and YouTube autocomplete simultaneously surfaces real search phrasing quickly—and ranking phrases by cross-engine overlap highlights the strongest demand.',
           },
           {
             style: 'Clarifying Question',
-            text: 'Roughly how many inbound comments and DMs are you receiving per week across Facebook and Instagram?',
+            text: 'Are you pairing search console impression data with new question discovery, or starting from a fresh domain?',
           },
         ],
-        messagingWindowExpiresAt: hoursFromNow(4.33),
-        privateReplySent: false,
-        status: 'SENT_TO_N8N',
-        publishedAt: hoursAgo(19.6),
-        capturedAt: hoursAgo(19.6),
+        status: 'MANUAL_REPLIED',
+        publishedAt: hoursAgo(8),
+        capturedAt: hoursAgo(8),
+      },
+      {
+        id: 'item_discourse_04',
+        externalId: 'disc_94122',
+        parentExternalId: 'community.n8n.io',
+        platformSlug: 'lemmy-discourse',
+        ruleId: null,
+        eventType: 'FORUM_POST',
+        senderId: null,
+        authorUsername: 'ops_carlos',
+        title: 'Best workflow to monitor community support threads and turn recurring questions into blog guides?',
+        body: 'We answer the same integration questions every week on Discourse and Reddit. Looking for a simple way to capture recurring threads, score which topics matter most, and generate structured blog + video outlines.',
+        permalink: 'https://community.n8n.io/',
+        matchedKeyword: 'workflow',
+        intentScore: 79,
+        intentCategory: 'Support',
+        aiSummary:
+          'Operations lead wanting to convert repetitive community support questions into evergreen blog posts and video tutorials.',
+        aiBullets: [
+          'Intent: Clear productivity pain around answering repetitive questions manually.',
+          'Channel: Public Discourse forum thread.',
+          'Next step: Share how clustering forum topics into SEO guides reduces support load.',
+        ],
+        painPoints: [
+          'Repetitive manual support answers on public forums',
+          'Support knowledge stays buried in threads instead of ranking on search engines',
+        ],
+        suggestedReplies: [
+          {
+            style: 'Helpful Peer Answer',
+            text: 'Pulling public Discourse /search.json topics weekly and clustering recurring pain points lets you publish 1 canonical guide per cluster—then link back to it whenever the question pops up again.',
+          },
+          {
+            style: 'Clarifying Question',
+            text: 'How many recurring support topics are you seeing per week across Discourse and Reddit?',
+          },
+        ],
+        status: 'NEW',
+        publishedAt: hoursAgo(10),
+        capturedAt: hoursAgo(10),
+      },
+      {
+        id: 'item_lms_05',
+        externalId: 'learn.wwl.workflow-automation',
+        parentExternalId: 'Microsoft Learn · developer, business-user',
+        platformSlug: 'open-lms',
+        ruleId: null,
+        eventType: 'FORUM_POST',
+        senderId: null,
+        authorUsername: 'Microsoft Learn',
+        title: 'Automate business processes and data analytics workflows (Intermediate)',
+        body: 'Hands-on training path covering business workflow automation, API data ingestion, and dashboard reporting for operations teams.\nLevel: intermediate · Duration: 6h',
+        permalink: 'https://learn.microsoft.com/en-us/training/',
+        matchedKeyword: 'automation',
+        intentScore: 78,
+        intentCategory: 'LMS Training Demand',
+        aiSummary:
+          'High-demand Microsoft Learn automation course showing strong learner interest in practical workflow automation tutorials.',
+        aiBullets: [
+          'Target learner roles: Business users and developers.',
+          'Signal: 6-hour intermediate curriculum highlights demand for concise step-by-step guides.',
+          'Next step: Turn this course theme into a shorter real-world blog post and YouTube tutorial.',
+        ],
+        painPoints: [
+          'Long enterprise LMS courses leave learners searching for faster real-world examples',
+        ],
+        suggestedReplies: [
+          {
+            style: 'Helpful Peer Answer',
+            text: 'Learners completing workflow automation courses often look for a 10-minute production checklist—publishing a companion blog post and short video captures that exact follow-up search traffic.',
+          },
+          {
+            style: 'Clarifying Question',
+            text: 'Which specific automation bottleneck are learners struggling with most after finishing the intro modules?',
+          },
+        ],
+        status: 'NEW',
+        publishedAt: hoursAgo(14),
+        capturedAt: hoursAgo(14),
       },
     ];
 
     this.logs = [
       {
         id: 'log_01',
-        itemId: 'item_fb_comment_03',
-        actionType: 'PUBLIC_COMMENT_REPLY',
-        payloadText: 'Just sent the 5-workspace agency breakdown straight to your Messenger, Daniel!',
-        externalResponseId: 'fb_reply_99104218',
-        performedAt: hoursAgo(6.9),
-      },
-      {
-        id: 'log_02',
-        itemId: 'item_fb_comment_03',
-        actionType: 'PRIVATE_DM_REPLY',
+        itemId: 'item_se_03',
+        actionType: 'COPIED',
         payloadText:
-          'Hi Daniel — thanks for asking about our agency setup! Here is our self-hosted multi-workspace guide.',
-        externalResponseId: 'fb_private_dm_442910',
-        performedAt: hoursAgo(6.89),
-      },
-      {
-        id: 'log_03',
-        itemId: 'item_fb_dm_06',
-        actionType: 'N8N_WEBHOOK_DISPATCHED',
-        payloadText: 'Dispatched lead payload (intentScore: 86) to n8n WhatsApp intake coordinator.',
-        externalResponseId: 'n8n_exec_771204',
-        performedAt: hoursAgo(19.5),
+          'Copied non-promotional technical answer on cross-engine autocomplete & question prefix discovery.',
+        externalResponseId: 'copied_se_03',
+        performedAt: hoursAgo(7.5),
       },
     ];
 
     this.painPointClusters = [
       {
         id: 'cluster_pricing_vps',
-        theme: 'Per-Contact Pricing Fatigue & Self-Hosted VPS Control',
+        theme: 'Per-Seat SaaS Pricing Fatigue & Self-Hosted VPS Control',
         frequency: 14,
-        avgIntentScore: 92,
-        channels: ['Instagram', 'Reddit', 'Facebook Pages'],
+        avgIntentScore: 91,
+        channels: ['Reddit', 'Hacker News', 'Lemmy / Discourse'],
         summary:
-          'Agencies and multi-brand operators are actively switching away from per-contact SaaS DM tools toward Dokploy/PostgreSQL self-hosted hubs.',
+          'Founders and growth teams are moving away from expensive per-seat listening & SEO tools toward self-hosted Dokploy/PostgreSQL workspaces.',
         sampleQuotes: [
-          'We run 4 ecommerce brands and want Comment-to-DM wired straight into n8n without per-contact pricing.',
-          'Best alternative to ManyChat that lets me self-host on a VPS and forward to n8n?',
-          'PRICE for agency multi-brand license? We need 5 client workspaces.',
+          'Best self-hosted tool for social listening + SEO keyword discovery on a VPS?',
+          'Looking for recommendations on a listening hub we can deploy via Dokploy without per-seat pricing.',
         ],
       },
       {
-        id: 'cluster_meta_compliance',
-        theme: 'Meta 7-Day Private Reply & 24-Hour DM Window Guardrails',
-        frequency: 11,
-        avgIntentScore: 88,
-        channels: ['Instagram', 'Stack Exchange', 'Hacker News'],
-        summary:
-          'RevOps and engineering teams worry about accidentally violating Meta messaging policies or shipping unverified webhook endpoints.',
-        sampleQuotes: [
-          'Does your handler check X-Hub-Signature-256 and track the 24-hour DM window automatically?',
-          'The Private Replies API has a strict 1-DM-per-comment rule within 7 days that trips up custom n8n setups.',
-        ],
-      },
-      {
-        id: 'cluster_whatsapp_triage',
-        theme: 'Filtering Noise Before n8n & WhatsApp Sales Escalation',
-        frequency: 9,
+        id: 'cluster_question_seo',
+        theme: 'Mining Real Search Engine Questions for Non-Branded SEO Traffic',
+        frequency: 12,
         avgIntentScore: 86,
-        channels: ['Facebook Pages', 'Instagram', 'n8n / WhatsApp'],
+        channels: ['Stack Exchange', 'Google Search', 'YouTube'],
         summary:
-          'Sales coordinators using WhatsApp Business Cloud need AI intent scoring to block low-intent chatter while routing hot leads in seconds.',
+          'Marketing teams struggle to capture exact beginner questions people type into Google, Yahoo, Bing, and YouTube before knowing brand names.',
         sampleQuotes: [
-          'Can your hub push only leads above intent score 80 so our coordinators do not get spammed?',
-          'Manual monitoring of ad comments causes slow lead response times.',
+          'How to discover long-tail question keywords across Google, Bing, and YouTube before writing tutorials?',
+          'Feed recurring audience questions directly into our SEO blog outlines and Google Ads copy.',
         ],
       },
       {
         id: 'cluster_api_listening',
-        theme: 'Compliant Zero-Scraping Community Listening for SEO & Ads',
-        frequency: 8,
-        avgIntentScore: 81,
+        theme: 'Compliant Zero-Scraping Community Listening APIs',
+        frequency: 10,
+        avgIntentScore: 83,
         channels: ['Hacker News', 'Reddit', 'Stack Exchange'],
         summary:
-          'Growth teams want official API connectors with rate-limit backoff that convert real audience wording into ad headlines and SEO briefs.',
+          'Engineering and growth teams want official public API connectors with rate-limit tracking instead of fragile web scrapers.',
         sampleQuotes: [
           'Compliant ways to listen to Reddit/HN threads and qualify leads without scraping?',
-          'Feed recurring phrases directly into our SEO and Google Ads copy.',
+          'Official read endpoints keep everything compliant and reliable.',
+        ],
+      },
+      {
+        id: 'cluster_lms_tutorials',
+        theme: 'Turning LMS Training Demand & Support Threads Into Guides',
+        frequency: 8,
+        avgIntentScore: 79,
+        channels: ['Open LMS', 'Lemmy / Discourse', 'Stack Exchange'],
+        summary:
+          'Learners and community users repeatedly search for faster, real-world walkthroughs beyond long documentation or formal LMS courses.',
+        sampleQuotes: [
+          'Best workflow to monitor community support threads and turn recurring questions into blog guides?',
+          'Learners completing automation courses often search for quick real-world examples.',
         ],
       },
     ];
@@ -569,55 +466,6 @@ export class SignalPipeStore {
     return this.rules.length < before;
   }
 
-  matchRule(
-    platformSlug: string,
-    triggerEvent: AutomationRuleRecord['triggerEvent'],
-    text: string,
-    scopeId?: string | null
-  ): { rule: AutomationRuleRecord; matchedKeyword: string } | null {
-    const lowerText = text.toLowerCase();
-    const candidates = this.rules.filter(
-      (r) => r.isActive && r.platformSlug === platformSlug && r.triggerEvent === triggerEvent
-    );
-
-    for (const rule of candidates) {
-      if (
-        scopeId &&
-        rule.targetScope.length > 0 &&
-        !rule.targetScope.includes('ALL_POSTS') &&
-        !rule.targetScope.includes('INBOX_ALL') &&
-        !rule.targetScope.includes(scopeId)
-      ) {
-        continue;
-      }
-
-      const excluded = rule.excludeKeywords.some(
-        (kw) => kw.trim() && lowerText.includes(kw.toLowerCase())
-      );
-      if (excluded) continue;
-
-      if (rule.includeKeywords.length === 0) {
-        return { rule, matchedKeyword: 'ALL' };
-      }
-
-      if (rule.matchMode === 'EXACT_MATCH') {
-        const hit = rule.includeKeywords.find((kw) => lowerText.trim() === kw.trim().toLowerCase());
-        if (hit) return { rule, matchedKeyword: hit };
-      } else if (rule.matchMode === 'CONTAINS_ALL') {
-        const allMatched = rule.includeKeywords.every((kw) =>
-          lowerText.includes(kw.trim().toLowerCase())
-        );
-        if (allMatched) return { rule, matchedKeyword: rule.includeKeywords.join(' + ') };
-      } else {
-        const hit = rule.includeKeywords.find(
-          (kw) => kw.trim() && lowerText.includes(kw.trim().toLowerCase())
-        );
-        if (hit) return { rule, matchedKeyword: hit };
-      }
-    }
-    return null;
-  }
-
   listItems(): CapturedItemRecord[] {
     return [...this.items];
   }
@@ -629,7 +477,11 @@ export class SignalPipeStore {
   upsertItem(item: CapturedItemRecord): CapturedItemRecord {
     const existingIdx = this.items.findIndex((i) => i.externalId === item.externalId);
     if (existingIdx !== -1) {
-      this.items[existingIdx] = { ...this.items[existingIdx], ...item, id: this.items[existingIdx].id };
+      this.items[existingIdx] = {
+        ...this.items[existingIdx],
+        ...item,
+        id: this.items[existingIdx].id,
+      };
       return this.items[existingIdx];
     }
     this.items.unshift(item);

@@ -10,35 +10,32 @@ import {
   Search,
   Send,
   Sparkles,
-  Webhook,
   X,
 } from 'lucide-react';
 import {
   api,
   exportItemsToCsv,
   formatRelativeTime,
-  formatWindowCountdown,
   isSafeHttpUrl,
 } from '../lib/api.ts';
 import { KeywordSeriesStudio } from '../components/KeywordSeriesStudio.tsx';
 import { PlatformTabBar } from '../components/PlatformTabBar.tsx';
 import { PLATFORM_CATALOG } from '../shared/catalog.ts';
 import type {
-  CapturedEventType,
   CapturedItemRecord,
   EngagementLogRecord,
 } from '../shared/types.ts';
 
 type ChannelFilter = 'all' | string;
-type SortMode = 'intent' | 'newest' | 'window';
+type SortMode = 'intent' | 'newest';
 
-function eventLabel(eventType: CapturedEventType, platformSlug: string): string {
-  if (eventType === 'IG_COMMENT') return 'IG Comment';
-  if (eventType === 'IG_DM') return 'IG DM';
-  if (eventType === 'FB_COMMENT') return 'FB Comment';
-  if (eventType === 'FB_DM') return 'FB Page DM';
+function platformLabel(platformSlug: string): string {
   if (platformSlug === 'hacker-news') return 'Hacker News';
-  if (platformSlug === 'reddit') return 'Reddit Thread';
+  if (platformSlug === 'reddit') return 'Reddit';
+  if (platformSlug === 'stack-exchange') return 'Stack Exchange';
+  if (platformSlug === 'lemmy-discourse') return 'Lemmy / Discourse';
+  if (platformSlug === 'x-bluesky') return 'X & Bluesky';
+  if (platformSlug === 'open-lms') return 'Open LMS';
   return platformSlug;
 }
 
@@ -47,16 +44,12 @@ function statusLabel(status: CapturedItemRecord['status']): {
   className: string;
 } {
   switch (status) {
-    case 'SENT_TO_N8N':
-      return { text: 'Sent to n8n', className: 'text-blue-700' };
-    case 'AUTO_REPLIED':
-      return { text: 'Auto-Replied', className: 'text-emerald-700' };
     case 'MANUAL_REPLIED':
       return { text: 'Replied', className: 'text-emerald-700' };
     case 'ARCHIVED':
       return { text: 'Archived', className: 'text-slate-400' };
     default:
-      return { text: 'New Lead', className: 'text-amber-700' };
+      return { text: 'New Signal', className: 'text-amber-700' };
   }
 }
 
@@ -70,9 +63,7 @@ export function LiveWorkspacePage() {
   const [sortMode, setSortMode] = useState<SortMode>('intent');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Reply studio drafts
-  const [publicReplyDraft, setPublicReplyDraft] = useState('');
-  const [privateDmDraft, setPrivateDmDraft] = useState('');
+  // Community Reply Studio drafts
   const [communityReplyDraft, setCommunityReplyDraft] = useState('');
   const [activeReplyStyle, setActiveReplyStyle] = useState<string>('Helpful Peer Answer');
 
@@ -131,15 +122,6 @@ export function LiveWorkspacePage() {
       })
       .sort((a, b) => {
         if (sortMode === 'intent') return b.intentScore - a.intentScore;
-        if (sortMode === 'window') {
-          const aExp = a.messagingWindowExpiresAt
-            ? new Date(a.messagingWindowExpiresAt).getTime()
-            : Number.MAX_SAFE_INTEGER;
-          const bExp = b.messagingWindowExpiresAt
-            ? new Date(b.messagingWindowExpiresAt).getTime()
-            : Number.MAX_SAFE_INTEGER;
-          return aExp - bExp;
-        }
         return new Date(b.capturedAt).getTime() - new Date(a.capturedAt).getTime();
       });
   }, [items, channelFilter, sortMode, searchQuery]);
@@ -154,22 +136,9 @@ export function LiveWorkspacePage() {
     [logs, selectedItem]
   );
 
-  // Sync reply studio drafts when selecting a different item
   useEffect(() => {
     if (!selectedItem) return;
-    const pub = selectedItem.suggestedReplies.find((r) => r.style === 'Public Comment Reply');
-    const priv = selectedItem.suggestedReplies.find(
-      (r) => r.style === 'Private DM Reply' || r.style === 'Direct DM Reply'
-    );
     const peer = selectedItem.suggestedReplies[0];
-
-    setPublicReplyDraft(
-      pub?.text ?? `Just sent the details over to your DMs, @${selectedItem.authorUsername}!`
-    );
-    setPrivateDmDraft(
-      priv?.text ??
-        `Hi @${selectedItem.authorUsername}, thanks for reaching out! Happy to share the walkthrough and answer any questions.`
-    );
     setCommunityReplyDraft(peer?.text ?? '');
     setActiveReplyStyle(peer?.style ?? 'Helpful Peer Answer');
   }, [selectedItem?.id]);
@@ -181,13 +150,10 @@ export function LiveWorkspacePage() {
   const handlePollHackerNews = async () => {
     setBusyAction('poll_hn');
     try {
-      const res = await api.pollHackerNews('webhook OR self-hosted OR n8n OR social listening', 5);
+      const res = await api.pollHackerNews('self-hosted OR analytics OR crm OR automation', 5);
       await loadWorkspace(true);
       if (res.items[0]) setSelectedId(res.items[0].id);
-      showNotice(
-        'success',
-        `Ingested ${res.polledCount} live stories from Hacker News Algolia API.`
-      );
+      showNotice('success', `Ingested ${res.polledCount} live stories from Hacker News Algolia API.`);
     } catch (err) {
       showNotice('error', (err as Error).message);
     } finally {
@@ -198,7 +164,7 @@ export function LiveWorkspacePage() {
   const handlePollReddit = async () => {
     setBusyAction('poll_reddit');
     try {
-      const res = await api.pollReddit('SaaS', 'alternative OR recommendations OR webhook', 5);
+      const res = await api.pollReddit('SaaS', 'alternative OR recommendations OR crm', 5);
       await loadWorkspace(true);
       if (res.items[0]) setSelectedId(res.items[0].id);
       showNotice(
@@ -212,28 +178,30 @@ export function LiveWorkspacePage() {
     }
   };
 
-  const handleSimulateMetaWebhook = async () => {
-    setBusyAction('sim_meta');
+  const handlePollStackExchange = async () => {
+    setBusyAction('poll_se');
     try {
-      const scenarios: Array<'ig_comment' | 'fb_comment' | 'ig_dm'> = [
-        'ig_comment',
-        'ig_dm',
-        'fb_comment',
-      ];
-      const pick = scenarios[Math.floor(Math.random() * scenarios.length)];
-      const res = await api.testMetaSignature({
-        scenario: pick,
-        tamperSignature: false,
-        ingestEvent: true,
-      });
+      const res = await api.pollStackExchange('webmasters', 'seo keywords', 5);
       await loadWorkspace(true);
-      if (res.createdItems?.[0]) {
-        setSelectedId(res.createdItems[0].id);
-      }
+      if (res.items[0]) setSelectedId(res.items[0].id);
       showNotice(
         'success',
-        `Verified signed Meta webhook (${pick}) · Ran ${res.autoActions?.length ?? 0} compliant automation action(s).`
+        `Ingested ${res.polledCount} questions from Stack Exchange (${res.siteLabel}).`
       );
+    } catch (err) {
+      showNotice('error', (err as Error).message);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePollOpenLms = async () => {
+    setBusyAction('poll_lms');
+    try {
+      const res = await api.pollOpenLms('mslearn', 'ai automation', 5);
+      await loadWorkspace(true);
+      if (res.items[0]) setSelectedId(res.items[0].id);
+      showNotice('success', `Ingested ${res.polledCount} courses from ${res.sourceLabel}.`);
     } catch (err) {
       showNotice('error', (err as Error).message);
     } finally {
@@ -249,21 +217,12 @@ export function LiveWorkspacePage() {
       setItems((prev) => prev.map((i) => (i.id === res.item.id ? res.item : i)));
       const firstReply = res.item.suggestedReplies[0];
       if (firstReply) {
-        if (selectedItem.eventType === 'FORUM_POST') {
-          setCommunityReplyDraft(firstReply.text);
-          setActiveReplyStyle(firstReply.style);
-        } else {
-          const pub = res.item.suggestedReplies.find((r) => r.style === 'Public Comment Reply');
-          const dm = res.item.suggestedReplies.find(
-            (r) => r.style === 'Private DM Reply' || r.style === 'Direct DM Reply'
-          );
-          if (pub) setPublicReplyDraft(pub.text);
-          if (dm) setPrivateDmDraft(dm.text);
-        }
+        setCommunityReplyDraft(firstReply.text);
+        setActiveReplyStyle(firstReply.style);
       }
       showNotice(
         'success',
-        `Gemini AI scored lead at ${res.item.intentScore}/100 (${res.item.intentCategory}) and updated reply drafts.`
+        `Gemini AI scored lead at ${res.item.intentScore}/100 (${res.item.intentCategory}) and refreshed reply drafts.`
       );
     } catch (err) {
       showNotice('error', (err as Error).message);
@@ -273,7 +232,7 @@ export function LiveWorkspacePage() {
   };
 
   const handleSendReply = async (
-    actionType: 'PUBLIC_COMMENT_REPLY' | 'PRIVATE_DM_REPLY' | 'STANDARD_DM_REPLY' | 'COPIED',
+    actionType: 'PUBLIC_COMMENT_REPLY' | 'COPIED',
     text: string
   ) => {
     if (!selectedItem || !text.trim()) return;
@@ -282,7 +241,12 @@ export function LiveWorkspacePage() {
       const res = await api.sendReply(selectedItem.id, actionType, text);
       setItems((prev) => prev.map((i) => (i.id === res.item.id ? res.item : i)));
       setLogs((prev) => [res.log, ...prev]);
-      showNotice('success', `Logged ${actionType.replace(/_/g, ' ').toLowerCase()} cleanly.`);
+      showNotice(
+        'success',
+        actionType === 'COPIED'
+          ? 'Reply copied to clipboard and logged.'
+          : 'Logged outbound community reply cleanly.'
+      );
     } catch (err) {
       showNotice('error', (err as Error).message);
     } finally {
@@ -296,24 +260,6 @@ export function LiveWorkspacePage() {
     setCopiedId(true);
     setTimeout(() => setCopiedId(false), 1800);
     await handleSendReply('COPIED', communityReplyDraft);
-  };
-
-  const handleForwardN8n = async () => {
-    if (!selectedItem) return;
-    setBusyAction('n8n');
-    try {
-      const res = await api.forwardItemToN8n(selectedItem.id);
-      setItems((prev) => prev.map((i) => (i.id === res.item.id ? res.item : i)));
-      await loadWorkspace(true);
-      showNotice(
-        'success',
-        `Dispatched lead to n8n / WhatsApp intake (${res.targetHost}).`
-      );
-    } catch (err) {
-      showNotice('error', (err as Error).message);
-    } finally {
-      setBusyAction(null);
-    }
   };
 
   const handleStatusUpdate = async (status: CapturedItemRecord['status'], label: string) => {
@@ -330,19 +276,13 @@ export function LiveWorkspacePage() {
     }
   };
 
-  const selectedWindow = selectedItem ? formatWindowCountdown(selectedItem) : null;
-  const isMetaComment =
-    selectedItem?.eventType === 'IG_COMMENT' || selectedItem?.eventType === 'FB_COMMENT';
-  const isMetaDm =
-    selectedItem?.eventType === 'IG_DM' || selectedItem?.eventType === 'FB_DM';
-
   return (
     <div className="space-y-5">
       {/* Header + Live Ingestion Toolbar */}
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="space-y-1">
           <p className="text-xs font-medium text-blue-700">
-            Step 4 of 4 · Unified Real-Time Inbox, Comment-to-DM &amp; Lead Action Desk
+            Step 4 of 4 · Unified Community &amp; Open LMS Lead Action Desk
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Live Multi-Channel Action Desk
@@ -353,23 +293,13 @@ export function LiveWorkspacePage() {
           <button
             type="button"
             disabled={busyAction !== null}
-            onClick={handleSimulateMetaWebhook}
-            className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
-          >
-            <Webhook className="h-3.5 w-3.5" />
-            {busyAction === 'sim_meta' ? 'Simulating...' : 'Simulate Meta Webhook'}
-          </button>
-
-          <button
-            type="button"
-            disabled={busyAction !== null}
             onClick={handlePollHackerNews}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${busyAction === 'poll_hn' ? 'animate-spin' : ''}`}
             />
-            Poll Hacker News Live
+            Poll Hacker News
           </button>
 
           <button
@@ -381,7 +311,31 @@ export function LiveWorkspacePage() {
             <RefreshCw
               className={`h-3.5 w-3.5 ${busyAction === 'poll_reddit' ? 'animate-spin' : ''}`}
             />
-            Poll Reddit Live
+            Poll Reddit
+          </button>
+
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={handlePollStackExchange}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${busyAction === 'poll_se' ? 'animate-spin' : ''}`}
+            />
+            Poll Stack Exchange
+          </button>
+
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={handlePollOpenLms}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${busyAction === 'poll_lms' ? 'animate-spin' : ''}`}
+            />
+            Poll Open LMS
           </button>
 
           <button
@@ -412,7 +366,7 @@ export function LiveWorkspacePage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search handle, keyword, text..."
+              placeholder="Search author, keyword, or thread text..."
               className="w-full rounded-md border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-900"
             />
           </div>
@@ -424,7 +378,6 @@ export function LiveWorkspacePage() {
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
           >
             <option value="intent">Sort: AI Intent Score (High → Low)</option>
-            <option value="window">Sort: Window Expiring Soon</option>
             <option value="newest">Sort: Newest Captured</option>
           </select>
         </div>
@@ -451,7 +404,7 @@ export function LiveWorkspacePage() {
         </div>
       )}
 
-      {/* Split-Pane Deal & Reply Desk */}
+      {/* Split-Pane Signal Queue & Reply Desk */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Pane: Unified Live Stream */}
         <div className="lg:col-span-5 rounded-lg border border-slate-200 bg-white overflow-hidden">
@@ -476,23 +429,14 @@ export function LiveWorkspacePage() {
                 No captured items match your current filter.
               </p>
               <p className="text-xs text-slate-500">
-                Try switching to All Channels, or poll Hacker News / simulate a Meta webhook above.
+                Try switching to All Platforms or polling Hacker News, Reddit, Stack Exchange, or Open LMS above.
               </p>
             </div>
           ) : (
             <div className="divide-y divide-slate-200 max-h-[760px] overflow-y-auto">
               {filteredItems.map((item) => {
                 const isSelected = selectedItem?.id === item.id;
-                const win = formatWindowCountdown(item);
                 const st = statusLabel(item.status);
-                const winColor =
-                  win.tone === 'emerald'
-                    ? 'text-emerald-700'
-                    : win.tone === 'amber'
-                    ? 'text-amber-700'
-                    : win.tone === 'crimson'
-                    ? 'text-red-700'
-                    : 'text-slate-500';
 
                 return (
                   <button
@@ -506,7 +450,7 @@ export function LiveWorkspacePage() {
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="font-semibold text-slate-900 whitespace-nowrap">
-                          {eventLabel(item.eventType, item.platformSlug)}
+                          {platformLabel(item.platformSlug)}
                         </span>
                         <span className="text-slate-300">·</span>
                         <span className="text-slate-600 truncate">{item.authorUsername}</span>
@@ -543,9 +487,7 @@ export function LiveWorkspacePage() {
                     </p>
 
                     <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-                      <span className={`font-mono tabular-nums truncate ${winColor}`}>
-                        {win.label}
-                      </span>
+                      <span className="text-slate-500 truncate">{item.intentCategory}</span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span className={`font-medium ${st.className}`}>{st.text}</span>
                         <span className="text-slate-300">·</span>
@@ -561,11 +503,11 @@ export function LiveWorkspacePage() {
           )}
         </div>
 
-        {/* Right Pane: Interactive Engagement & Automation Drawer */}
+        {/* Right Pane: Interactive Lead Brief & Reply Studio */}
         <div className="lg:col-span-7 rounded-lg border border-slate-200 bg-white overflow-hidden">
           {!selectedItem ? (
             <div className="p-12 text-center text-sm text-slate-500">
-              Select an incoming comment, direct message, or community thread from the queue to inspect AI analysis and reply.
+              Select a community discussion or LMS course signal from the queue to inspect AI analysis and draft a reply.
             </div>
           ) : (
             <div className="divide-y divide-slate-200">
@@ -575,7 +517,7 @@ export function LiveWorkspacePage() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span className="font-semibold text-slate-900">
-                        {eventLabel(selectedItem.eventType, selectedItem.platformSlug)}
+                        {platformLabel(selectedItem.platformSlug)}
                       </span>
                       <span>·</span>
                       <span className="font-mono text-slate-700">
@@ -614,21 +556,10 @@ export function LiveWorkspacePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                  {selectedWindow && (
-                    <span
-                      className={`font-mono tabular-nums font-medium ${
-                        selectedWindow.tone === 'emerald'
-                          ? 'text-emerald-700'
-                          : selectedWindow.tone === 'amber'
-                          ? 'text-amber-700'
-                          : selectedWindow.tone === 'crimson'
-                          ? 'text-red-700'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      Compliance Window: {selectedWindow.label}
-                    </span>
-                  )}
+                  <span className="text-slate-500 font-mono tabular-nums">
+                    Published {formatRelativeTime(selectedItem.publishedAt)}
+                    {selectedItem.matchedKeyword ? ` · Matched "${selectedItem.matchedKeyword}"` : ''}
+                  </span>
 
                   {isSafeHttpUrl(selectedItem.permalink) && (
                     <a
@@ -691,211 +622,91 @@ export function LiveWorkspacePage() {
                 )}
               </div>
 
-              {/* Dual Reply Studio */}
-              <div className="p-6 space-y-5">
+              {/* Community Reply Studio */}
+              <div className="p-6 space-y-4">
                 <h3 className="text-sm font-semibold text-slate-900">
-                  {isMetaComment
-                    ? 'Dual Reply Studio — Public Comment + 1-Time Private DM'
-                    : isMetaDm
-                    ? 'Direct Message Reply Studio (24-Hour Window)'
-                    : 'Community Reply Studio (3 AI Styles)'}
+                  Community Reply Studio (3 AI Styles)
                 </h3>
 
-                {isMetaComment && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Public Comment Reply */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <label className="font-medium text-slate-700">
-                          Public Comment Reply
-                        </label>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          Graph /{selectedItem.externalId.slice(-6)}/replies
-                        </span>
-                      </div>
-                      <textarea
-                        rows={4}
-                        value={publicReplyDraft}
-                        onChange={(e) => setPublicReplyDraft(e.target.value)}
-                        className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 leading-relaxed"
-                      />
-                      <button
-                        type="button"
-                        disabled={busyAction !== null || !publicReplyDraft.trim()}
-                        onClick={() =>
-                          handleSendReply('PUBLIC_COMMENT_REPLY', publicReplyDraft)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        Post Public Reply
-                      </button>
-                    </div>
-
-                    {/* Private DM Reply (7-day / 1-time compliance) */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <label className="font-medium text-slate-700">
-                          Private DM Reply (1-Time / 7-Day)
-                        </label>
-                        <span
-                          className={`text-[11px] font-medium ${
-                            selectedItem.privateReplySent
-                              ? 'text-slate-500'
-                              : selectedWindow?.expired
-                              ? 'text-red-700'
-                              : 'text-emerald-700'
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        'Helpful Peer Answer',
+                        'Soft Resource Mention',
+                        'Clarifying Question',
+                      ] as const
+                    ).map((style) => {
+                      const match = selectedItem.suggestedReplies.find(
+                        (r) => r.style === style
+                      );
+                      return (
+                        <button
+                          key={style}
+                          type="button"
+                          onClick={() => {
+                            setActiveReplyStyle(style);
+                            if (match) setCommunityReplyDraft(match.text);
+                          }}
+                          className={`rounded-md px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap ${
+                            activeReplyStyle === style
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                           }`}
                         >
-                          {selectedItem.privateReplySent
-                            ? 'Already Sent'
-                            : selectedWindow?.expired
-                            ? 'Window Expired'
-                            : 'Eligible'}
-                        </span>
-                      </div>
-                      <textarea
-                        rows={4}
-                        value={privateDmDraft}
-                        onChange={(e) => setPrivateDmDraft(e.target.value)}
-                        disabled={selectedItem.privateReplySent || selectedWindow?.expired}
-                        className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 leading-relaxed disabled:bg-slate-50 disabled:text-slate-500"
-                      />
-                      <button
-                        type="button"
-                        disabled={
-                          busyAction !== null ||
-                          !privateDmDraft.trim() ||
-                          selectedItem.privateReplySent ||
-                          selectedWindow?.expired
-                        }
-                        onClick={() =>
-                          handleSendReply('PRIVATE_DM_REPLY', privateDmDraft)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        {selectedItem.privateReplySent
-                          ? 'Private Reply Already Dispatched'
-                          : 'Send Private DM Reply'}
-                      </button>
-                    </div>
+                          {style}
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
 
-                {isMetaDm && (
-                  <div className="space-y-3">
-                    <textarea
-                      rows={4}
-                      value={privateDmDraft}
-                      onChange={(e) => setPrivateDmDraft(e.target.value)}
-                      disabled={selectedWindow?.expired}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 leading-relaxed disabled:bg-slate-50"
-                    />
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs text-slate-500">
-                        Strictly enforced inside Meta&apos;s 24-hour customer-initiated window.
-                      </span>
-                      <button
-                        type="button"
-                        disabled={
-                          busyAction !== null ||
-                          !privateDmDraft.trim() ||
-                          selectedWindow?.expired
-                        }
-                        onClick={() =>
-                          handleSendReply('STANDARD_DM_REPLY', privateDmDraft)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        Send Live DM Reply
-                      </button>
-                    </div>
-                  </div>
-                )}
+                  <textarea
+                    rows={4}
+                    value={communityReplyDraft}
+                    onChange={(e) => setCommunityReplyDraft(e.target.value)}
+                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 leading-relaxed"
+                  />
 
-                {!isMetaComment && !isMetaDm && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {(
-                        [
-                          'Helpful Peer Answer',
-                          'Soft Resource Mention',
-                          'Clarifying Question',
-                        ] as const
-                      ).map((style) => {
-                        const match = selectedItem.suggestedReplies.find(
-                          (r) => r.style === style
-                        );
-                        return (
-                          <button
-                            key={style}
-                            type="button"
-                            onClick={() => {
-                              setActiveReplyStyle(style);
-                              if (match) setCommunityReplyDraft(match.text);
-                            }}
-                            className={`rounded-md px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap ${
-                              activeReplyStyle === style
-                                ? 'border-slate-900 bg-slate-900 text-white'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            {style}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <textarea
-                      rows={4}
-                      value={communityReplyDraft}
-                      onChange={(e) => setCommunityReplyDraft(e.target.value)}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 leading-relaxed"
-                    />
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={handleCopyReply}
-                        disabled={!communityReplyDraft.trim()}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
-                      >
-                        {copiedId ? (
-                          <Check className="h-3.5 w-3.5" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        {copiedId ? 'Reply Copied' : 'Copy Reply'}
-                      </button>
-
-                      {isSafeHttpUrl(selectedItem.permalink) && (
-                        <a
-                          href={selectedItem.permalink!}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          Open Thread
-                        </a>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyReply}
+                      disabled={!communityReplyDraft.trim()}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {copiedId ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
                       )}
+                      {copiedId ? 'Reply Copied' : 'Copy Reply'}
+                    </button>
 
-                      <button
-                        type="button"
-                        disabled={busyAction !== null || !communityReplyDraft.trim()}
-                        onClick={() =>
-                          handleSendReply('PUBLIC_COMMENT_REPLY', communityReplyDraft)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+                    {isSafeHttpUrl(selectedItem.permalink) && (
+                      <a
+                        href={selectedItem.permalink!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
                       >
-                        <Send className="h-3.5 w-3.5" />
-                        Post via OAuth
-                      </button>
-                    </div>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Open Thread
+                      </a>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null || !communityReplyDraft.trim()}
+                      onClick={() =>
+                        handleSendReply('PUBLIC_COMMENT_REPLY', communityReplyDraft)
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Log Reply
+                    </button>
                   </div>
-                )}
+                </div>
               </div>
 
               {/* 1-Click Pipeline Actions */}
@@ -904,23 +715,11 @@ export function LiveWorkspacePage() {
                   <button
                     type="button"
                     disabled={busyAction !== null}
-                    onClick={handleForwardN8n}
+                    onClick={() => handleStatusUpdate('MANUAL_REPLIED', 'Replied')}
                     className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
                   >
-                    <Webhook className="h-3.5 w-3.5" />
-                    {busyAction === 'n8n'
-                      ? 'Forwarding...'
-                      : 'Send to n8n / WhatsApp Intake'}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => handleStatusUpdate('MANUAL_REPLIED', 'Qualified')}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-                    Mark Qualified
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Mark Replied
                   </button>
 
                   <button
@@ -947,11 +746,11 @@ export function LiveWorkspacePage() {
               {/* Engagement Audit Log */}
               <div className="p-6 space-y-3">
                 <h3 className="text-xs font-semibold text-slate-900">
-                  Engagement &amp; Automation Audit Log ({selectedLogs.length})
+                  Engagement Audit Log ({selectedLogs.length})
                 </h3>
                 {selectedLogs.length === 0 ? (
                   <p className="text-xs text-slate-500">
-                    No outbound replies or n8n dispatches logged for this item yet.
+                    No outbound replies logged for this item yet.
                   </p>
                 ) : (
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-md">
