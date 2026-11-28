@@ -1,0 +1,6 @@
+{
+  "name": "SignalPipe",
+  "description": "Social Listening, Inbound Meta Webhooks & Marketing Intelligence Hub for Instagram, Facebook, Reddit, Hacker News, and n8n/WhatsApp lead pipelines.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

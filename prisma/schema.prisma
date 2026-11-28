@@ -1,0 +1,134 @@
+// Prisma schema for PostgreSQL (self-hosted Dokploy VPS deployment)
+// Run `npx prisma migrate deploy` on container startup or Dokploy release command.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ChannelType {
+  INBOUND_WEBHOOK
+  OUTBOUND_POLLING
+}
+
+enum TriggerEvent {
+  COMMENT
+  DM
+  STORY_MENTION
+  POST_SEARCH
+}
+
+enum CapturedEventType {
+  IG_COMMENT
+  IG_DM
+  FB_COMMENT
+  FB_DM
+  FORUM_POST
+}
+
+enum CapturedItemStatus {
+  NEW
+  AUTO_REPLIED
+  MANUAL_REPLIED
+  SENT_TO_N8N
+  ARCHIVED
+}
+
+enum EngagementActionType {
+  PUBLIC_COMMENT_REPLY
+  PRIVATE_DM_REPLY
+  STANDARD_DM_REPLY
+  N8N_WEBHOOK_DISPATCHED
+  COPIED
+}
+
+model PlatformConfig {
+  id                   String           @id @default(cuid())
+  slug                 String           @unique
+  name                 String
+  channelType          ChannelType
+  authType             String
+  encryptedCredentials String?          @db.Text
+  webhookVerifyToken   String?
+  selectedFields       String[]         @default([])
+  rateLimitRemaining   Int?
+  rateLimitResetAt     DateTime?
+  isActive             Boolean          @default(true)
+  updatedAt            DateTime         @updatedAt
+
+  rules                AutomationRule[]
+  capturedItems        CapturedItem[]
+
+  @@index([channelType, isActive])
+}
+
+model AutomationRule {
+  id                   String           @id @default(cuid())
+  name                 String
+  platformSlug         String
+  platform             PlatformConfig   @relation(fields: [platformSlug], references: [slug], onDelete: Cascade)
+  useCaseType          String
+  triggerEvent         TriggerEvent
+  targetScope          String[]         @default([])
+  includeKeywords      String[]         @default([])
+  excludeKeywords      String[]         @default([])
+  matchMode            String           @default("CONTAINS_ANY")
+  publicReplyTemplates String[]         @default([])
+  privateDmTemplate    String?          @db.Text
+  forwardToN8nWebhook  Boolean          @default(false)
+  n8nMinIntentScore    Int              @default(75)
+  n8nWebhookUrl        String?
+  isActive             Boolean          @default(true)
+  createdAt            DateTime         @default(now())
+
+  capturedItems        CapturedItem[]
+
+  @@index([platformSlug, triggerEvent, isActive])
+}
+
+model CapturedItem {
+  id                       String             @id @default(cuid())
+  externalId               String             @unique
+  parentExternalId         String?
+  platformSlug             String
+  platform                 PlatformConfig     @relation(fields: [platformSlug], references: [slug], onDelete: Cascade)
+  ruleId                   String?
+  rule                     AutomationRule?    @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  eventType                CapturedEventType
+  senderId                 String?
+  authorUsername           String
+  title                    String?
+  body                     String             @db.Text
+  permalink                String?
+  matchedKeyword           String?
+  intentScore              Int                @default(0)
+  intentCategory           String             @default("General Inquiry")
+  aiSummary                String             @db.Text
+  suggestedReplies         Json               @default("[]")
+  messagingWindowExpiresAt DateTime?
+  privateReplySent         Boolean            @default(false)
+  status                   CapturedItemStatus @default(NEW)
+  publishedAt              DateTime
+  capturedAt               DateTime           @default(now())
+
+  engagementLogs           EngagementLog[]
+
+  @@index([platformSlug, status, intentScore])
+  @@index([eventType, capturedAt])
+}
+
+model EngagementLog {
+  id                 String               @id @default(cuid())
+  itemId             String
+  item               CapturedItem         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  actionType         EngagementActionType
+  payloadText        String               @db.Text
+  externalResponseId String?
+  performedAt        DateTime             @default(now())
+
+  @@index([itemId, performedAt])
+}
