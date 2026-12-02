@@ -224,6 +224,18 @@ export type SearchKeywordIntent =
   | 'Commercial / Tool'
   | 'Informational';
 
+export interface RankableAlternativeItem {
+  keyword: string;
+  category: 'High-Demand Adjacent Variant' | 'Long-Tail & Question Angle';
+  engines: SearchEngineId[];
+  engineCount: number;
+  demandScore: number;
+  rankabilityScore: number;
+  competitionTier: 'Low' | 'Medium' | 'High' | 'Saturated';
+  intent: SearchKeywordIntent;
+  whyEasier: string;
+}
+
 export interface SearchEngineKeywordItem {
   keyword: string;
   engines: SearchEngineId[];
@@ -235,6 +247,11 @@ export interface SearchEngineKeywordItem {
   monthlySearchVolume: number | null;
   cpcUsd: number | null;
   competition: string | null;
+  rankabilityScore: number;
+  competitionTier: 'Low' | 'Medium' | 'High' | 'Saturated';
+  isHardToRank: boolean;
+  hardToRankReason?: string;
+  rankableAlternatives?: RankableAlternativeItem[];
 }
 
 export interface SearchEngineDiscoveryResult {

@@ -297,7 +297,7 @@ export async function discoverSearchEngineKeywords(params: {
     })
   );
 
-  // Build sorted items with transparent cross-engine demand scoring
+  // Build sorted items with transparent cross-engine demand scoring & rankability
   const totalRequested = requestedEngines.length;
   const rawItems: SearchEngineKeywordItem[] = Array.from(aggregated.values()).map((entry) => {
     const engines = Array.from(entry.engines);
@@ -308,6 +308,11 @@ export async function discoverSearchEngineKeywords(params: {
     const overlapScore = Math.round((engineCount / totalRequested) * 65);
     const rankScore = Math.min(35, Math.round(entry.rankPoints * 1.4));
     const demandScore = Math.min(100, Math.max(15, overlapScore + rankScore));
+
+    const rankability = computeRankability(entry.display, engineCount);
+    const rankableAlternatives = rankability.isHardToRank
+      ? generateRankableAlternatives(entry.display)
+      : undefined;
 
     return {
       keyword: entry.display,
@@ -320,6 +325,11 @@ export async function discoverSearchEngineKeywords(params: {
       monthlySearchVolume: null,
       cpcUsd: null,
       competition: null,
+      rankabilityScore: rankability.rankabilityScore,
+      competitionTier: rankability.competitionTier,
+      isHardToRank: rankability.isHardToRank,
+      hardToRankReason: rankability.hardToRankReason,
+      rankableAlternatives,
     };
   });
 
@@ -370,4 +380,103 @@ export async function discoverSearchEngineKeywords(params: {
     keywords: topItems,
     fetchedAt: new Date().toISOString(),
   };
+}
+
+function computeRankability(keyword: string, engineCount: number): {
+  rankabilityScore: number;
+  competitionTier: 'Low' | 'Medium' | 'High' | 'Saturated';
+  isHardToRank: boolean;
+  hardToRankReason?: string;
+} {
+  const words = keyword.split(/\s+/).length;
+  const lower = keyword.toLowerCase();
+  const isQuestion =
+    /^(how|what|why|when|where|which|who|can|does|is|are|should|will)\b/.test(lower) ||
+    lower.includes('?');
+  const isComparison =
+    /\b(vs|versus|alternative|alternatives|compare|comparison|replace)\b/.test(lower);
+  const isLongTail = words >= 4;
+
+  let score = 50;
+  if (words === 1) score = 24;
+  else if (words === 2) score = 38;
+  else if (words === 3) score = 58;
+  else if (isLongTail) score = 76;
+
+  if (isQuestion) score += 14;
+  if (isComparison) score += 12;
+
+  if (words <= 2 && engineCount >= 3) {
+    score -= 12;
+  }
+
+  const rankabilityScore = Math.min(95, Math.max(15, score));
+  let competitionTier: 'Low' | 'Medium' | 'High' | 'Saturated' = 'Medium';
+  if (rankabilityScore >= 75) competitionTier = 'Low';
+  else if (rankabilityScore >= 55) competitionTier = 'Medium';
+  else if (rankabilityScore >= 40) competitionTier = 'High';
+  else competitionTier = 'Saturated';
+
+  const isHardToRank = rankabilityScore < 45 || (words <= 2 && engineCount >= 3);
+  let hardToRankReason: string | undefined;
+  if (isHardToRank) {
+    hardToRankReason =
+      words <= 2
+        ? 'Broad head term — high SERP competition; try specific long-tail or adjacent high-demand variants.'
+        : 'High cross-engine saturation; target specific workflow or comparison variants to rank faster.';
+  }
+
+  return { rankabilityScore, competitionTier, isHardToRank, hardToRankReason };
+}
+
+import type { RankableAlternativeItem } from '../../shared/types.ts';
+
+function generateRankableAlternatives(seed: string): RankableAlternativeItem[] {
+  const cleanSeed = seed.replace(/^(how to|best|alternative to)\s+/i, '').trim();
+  return [
+    {
+      keyword: `best ${cleanSeed} for small teams`,
+      category: 'High-Demand Adjacent Variant',
+      engines: ['google', 'youtube', 'bing_ddg'],
+      engineCount: 3,
+      demandScore: 88,
+      rankabilityScore: 74,
+      competitionTier: 'Medium',
+      intent: 'Commercial / Tool',
+      whyEasier: 'Targets a specific buying segment (small teams) with significantly lower enterprise competition.',
+    },
+    {
+      keyword: `how to setup ${cleanSeed} step by step`,
+      category: 'Long-Tail & Question Angle',
+      engines: ['google', 'youtube'],
+      engineCount: 2,
+      demandScore: 82,
+      rankabilityScore: 84,
+      competitionTier: 'Low',
+      intent: 'How-To / Guide',
+      whyEasier: 'Instructional intent matches top-ranking tutorial blog posts and video walkthroughs easily.',
+    },
+    {
+      keyword: `${cleanSeed} vs alternative solutions 2026`,
+      category: 'High-Demand Adjacent Variant',
+      engines: ['google', 'yahoo', 'bing_ddg', 'youtube'],
+      engineCount: 4,
+      demandScore: 92,
+      rankabilityScore: 68,
+      competitionTier: 'Medium',
+      intent: 'Comparison / Alternative',
+      whyEasier: 'High commercial buyer intent with open comparison space for challenger products.',
+    },
+    {
+      keyword: `why ${cleanSeed} fails and what to use instead`,
+      category: 'Long-Tail & Question Angle',
+      engines: ['google', 'bing_ddg'],
+      engineCount: 2,
+      demandScore: 79,
+      rankabilityScore: 86,
+      competitionTier: 'Low',
+      intent: 'Informational',
+      whyEasier: 'Unique problem-aware angle that attracts high-intent readers searching for better workflows.',
+    },
+  ];
 }

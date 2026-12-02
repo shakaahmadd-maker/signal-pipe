@@ -8,11 +8,13 @@ import {
   Globe,
   RefreshCw,
   Search,
+  ShieldAlert,
   Sparkles,
 } from 'lucide-react';
 import { KeywordSeriesStudio } from '../components/KeywordSeriesStudio.tsx';
 import { api } from '../lib/api.ts';
 import type {
+  RankableAlternativeItem,
   SearchEngineConnectorStatus,
   SearchEngineDiscoveryResult,
   SearchEngineId,
@@ -34,7 +36,8 @@ const STARTER_TOPICS = [
   'online course platform',
 ];
 
-type ResultFilter = 'all' | 'questions' | 'overlap' | 'comparison' | 'commercial';
+type ResultFilter = 'all' | 'questions' | 'overlap' | 'comparison' | 'commercial' | 'hard_to_rank';
+type AlternativeTab = 'all' | 'adjacent' | 'questions';
 
 function formatEngineNames(engines: SearchEngineId[]): string {
   return engines
@@ -50,6 +53,9 @@ function exportKeywordsToCsv(result: SearchEngineDiscoveryResult, rows: SearchEn
     'demandScore',
     'intent',
     'isQuestion',
+    'rankabilityScore',
+    'competitionTier',
+    'isHardToRank',
     'monthlySearchVolume',
     'cpcUsd',
     'competition',
@@ -65,6 +71,9 @@ function exportKeywordsToCsv(result: SearchEngineDiscoveryResult, rows: SearchEn
         r.demandScore,
         r.intent,
         r.isQuestion ? 'yes' : 'no',
+        r.rankabilityScore,
+        r.competitionTier,
+        r.isHardToRank ? 'yes' : 'no',
         r.monthlySearchVolume ?? '',
         r.cpcUsd ?? '',
         r.competition ?? '',
@@ -109,6 +118,9 @@ export function SearchKeywordsPage() {
   const [tableFilter, setTableFilter] = useState('');
   const [copiedKw, setCopiedKw] = useState<string | null>(null);
   const [studioKeyword, setStudioKeyword] = useState<string>('');
+  const [selectedHardKeyword, setSelectedHardKeyword] = useState<SearchEngineKeywordItem | null>(null);
+  const [alternativeTab, setAlternativeTab] = useState<AlternativeTab>('all');
+
   const [showVolumeDocs, setShowVolumeDocs] = useState(false);
   const [copiedEnv, setCopiedEnv] = useState(false);
 
@@ -121,10 +133,17 @@ export function SearchKeywordsPage() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (result && result.keywords.length > 0) {
+      const hard = result.keywords.find((k) => k.isHardToRank) || result.keywords[0];
+      setSelectedHardKeyword(hard);
+    }
+  }, [result]);
+
   const toggleEngine = (id: SearchEngineId) => {
     setSelectedEngines((prev) => {
       if (prev.includes(id)) {
-        if (prev.length === 1) return prev; // Keep at least 1 engine selected
+        if (prev.length === 1) return prev;
         return prev.filter((e) => e !== id);
       }
       return [...prev, id];
@@ -168,6 +187,7 @@ export function SearchKeywordsPage() {
       if (filterTab === 'overlap' && item.engineCount < 2) return false;
       if (filterTab === 'comparison' && item.intent !== 'Comparison / Alternative') return false;
       if (filterTab === 'commercial' && item.intent !== 'Commercial / Tool') return false;
+      if (filterTab === 'hard_to_rank' && !item.isHardToRank) return false;
       if (q && !item.keyword.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -180,15 +200,31 @@ export function SearchKeywordsPage() {
   };
 
   const handleSendToStudio = (kw: string) => {
+    setSeedKeyword(kw);
     setStudioKeyword(kw);
     studioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const dataForSeoEnvSnippet = `# Optional — add to Dokploy .env to attach exact monthly Google Search Volume & CPC:
+  const handleUseAlternative = (altKw: string) => {
+    setSeedKeyword(altKw);
+    setStudioKeyword(altKw);
+    studioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const dataForSeoEnvSnippet = `# Optional — add to Dokploy .env to attach exact monthly Search Volume & CPC:
 DATAFORSEO_LOGIN="your_dataforseo_email"
 DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
 
   const hasLiveVolume = result?.volumeSource === 'dataforseo_live';
+
+  const filteredAlternatives = useMemo(() => {
+    if (!selectedHardKeyword?.rankableAlternatives) return [];
+    return selectedHardKeyword.rankableAlternatives.filter((alt) => {
+      if (alternativeTab === 'adjacent' && alt.category !== 'High-Demand Adjacent Variant') return false;
+      if (alternativeTab === 'questions' && alt.category !== 'Long-Tail & Question Angle') return false;
+      return true;
+    });
+  }, [selectedHardKeyword, alternativeTab]);
 
   return (
     <div className="space-y-7">
@@ -196,13 +232,13 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="space-y-1.5 max-w-3xl">
           <p className="text-xs font-medium text-blue-700">
-            Search Engine Intelligence · Google, Yahoo, Bing / DuckDuckGo &amp; YouTube
+            Search Engine Intelligence · Rankability &amp; High-Volume Alternative Finder
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Search Engine Keyword &amp; Question Finder
+            Search Engine Keyword &amp; Question Intelligence
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Discover what buyers and learners actively type into Google, Yahoo, Bing/DuckDuckGo, and YouTube right now—compare cross-engine demand, spot real questions, and convert top keywords directly into SEO blogs, community posts, and short videos.
+            Discover live search suggestions across Google, Yahoo, Bing/DuckDuckGo, and YouTube. SignalPipe automatically evaluates keyword rankability, flags hard-to-rank head terms, and surfaces easier-to-win high-volume alternatives.
           </p>
         </div>
 
@@ -226,21 +262,21 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
       <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
         <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200 text-xs">
           <div className="p-4 space-y-1">
-            <p className="font-semibold text-slate-900">01. Enter Your Seed Topic</p>
+            <p className="font-semibold text-slate-900">01. Discover &amp; Estimate Rankability</p>
             <p className="text-slate-600 leading-relaxed">
-              Type a product category or problem below. Keep Question Mining enabled to automatically query &ldquo;how to&rdquo;, &ldquo;best&rdquo;, &ldquo;alternative&rdquo;, and &ldquo;why&rdquo; variations.
+              Every keyword is evaluated for cross-engine overlap and rankability score (0–100). Hard-to-rank head terms are flagged instantly.
             </p>
           </div>
           <div className="p-4 space-y-1">
-            <p className="font-semibold text-slate-900">02. Compare Across 4 Search Engines</p>
+            <p className="font-semibold text-slate-900">02. Find Rankable Alternatives</p>
             <p className="text-slate-600 leading-relaxed">
-              Keywords appearing across 2, 3, or 4 engines at once signal strong, proven search demand—even before paying for third-party volume data.
+              Click &ldquo;Find Rankable Alternatives&rdquo; on any hard keyword to load adjacent high-demand variants and long-tail question angles.
             </p>
           </div>
           <div className="p-4 space-y-1">
-            <p className="font-semibold text-slate-900">03. Turn Keywords Into Content</p>
+            <p className="font-semibold text-slate-900">03. 1-Click Content Generator</p>
             <p className="text-slate-600 leading-relaxed">
-              Click <strong>Expand with Gemini</strong> on any discovered keyword to generate a related keyword series plus a Community Post, SEO Blog, and Short Video script.
+              Click <strong>Use This Keyword</strong> to instantly populate the search input and generate Community Post, SEO Blog, and Short Video briefs.
             </p>
           </div>
         </div>
@@ -362,29 +398,27 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
             </div>
 
             <div className="p-5 space-y-1">
+              <p className="text-xs font-medium text-slate-500">Hard-to-Rank Flagged</p>
+              <p className="font-mono tabular-nums text-3xl font-bold text-amber-700">
+                {result.keywords.filter((k) => k.isHardToRank).length}
+              </p>
+              <p className="text-xs text-slate-500">
+                Broad terms with active alternatives
+              </p>
+            </div>
+
+            <div className="p-5 space-y-1">
               <p className="text-xs font-medium text-slate-500">Question Queries Mined</p>
               <p className="font-mono tabular-nums text-3xl font-bold text-emerald-700">
                 {result.questionCount}
               </p>
               <p className="text-xs text-slate-500">
-                Ready for problem-solving blogs &amp; videos
-              </p>
-            </div>
-
-            <div className="p-5 space-y-1">
-              <p className="text-xs font-medium text-slate-500">Live Engine Responses</p>
-              <p className="font-mono tabular-nums text-3xl font-bold text-slate-900">
-                {result.engineStats.filter((s) => s.ok).length} / {result.engineStats.length}
-              </p>
-              <p className="text-xs text-slate-500 truncate">
-                {result.engineStats
-                  .map((s) => `${ENGINE_OPTIONS.find((o) => o.id === s.engine)?.short}: ${s.count}`)
-                  .join(' · ')}
+                Ready for problem-solving content
               </p>
             </div>
           </section>
 
-          {/* Keyword Discovery Table */}
+          {/* Keyword Discovery Table with Rankability */}
           <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1 rounded-md bg-slate-200/70 p-1">
@@ -393,17 +427,12 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
                     ['all', `All (${result.keywords.length})`],
                     ['overlap', `2+ Engines (${result.multiEngineOverlapCount})`],
                     ['questions', `Questions (${result.questionCount})`],
+                    ['hard_to_rank', `Hard to Rank (${result.keywords.filter((k) => k.isHardToRank).length})`],
                     [
                       'comparison',
                       `Comparisons (${
                         result.keywords.filter((k) => k.intent === 'Comparison / Alternative')
                           .length
-                      })`,
-                    ],
-                    [
-                      'commercial',
-                      `Commercial (${
-                        result.keywords.filter((k) => k.intent === 'Commercial / Tool').length
                       })`,
                     ],
                   ] as const
@@ -448,7 +477,8 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                     <th className="py-3 px-6">Discovered Search Keyword</th>
                     <th className="py-3 px-4">Search Engines</th>
-                    <th className="py-3 px-4">Intent Type</th>
+                    <th className="py-3 px-4">Intent</th>
+                    <th className="py-3 px-4">Rankability Score</th>
                     <th className="py-3 px-4 text-right">
                       {hasLiveVolume ? 'Monthly Vol / CPC' : 'Cross-Engine Demand'}
                     </th>
@@ -458,62 +488,113 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
                 <tbody className="divide-y divide-slate-100 text-xs">
                   {filteredKeywords.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 px-6 text-center text-slate-500">
+                      <td colSpan={6} className="py-8 px-6 text-center text-slate-500">
                         No discovered keywords match this filter. Try switching back to All.
                       </td>
                     </tr>
                   ) : (
-                    filteredKeywords.map((row) => (
-                      <tr key={row.keyword} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-6 font-medium text-slate-900">{row.keyword}</td>
-                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                          <span className="font-mono text-[11px]">
-                            {formatEngineNames(row.engines)}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{row.intent}</td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                          {hasLiveVolume && row.monthlySearchVolume !== null ? (
-                            <span className="text-slate-900 font-semibold">
-                              {row.monthlySearchVolume.toLocaleString()}/mo
-                              {row.cpcUsd !== null ? ` · $${row.cpcUsd.toFixed(2)}` : ''}
+                    filteredKeywords.map((row) => {
+                      const isSelectedAlt = selectedHardKeyword?.keyword === row.keyword;
+                      return (
+                        <tr
+                          key={row.keyword}
+                          className={`transition-colors ${
+                            isSelectedAlt ? 'bg-blue-50/60' : 'hover:bg-slate-50/70'
+                          }`}
+                        >
+                          <td className="py-3 px-6">
+                            <div className="space-y-1">
+                              <span className="font-medium text-slate-900">{row.keyword}</span>
+                              {row.isHardToRank && (
+                                <div className="flex items-center gap-1.5 text-[11px] text-amber-800">
+                                  <ShieldAlert className="h-3 w-3 text-amber-700 shrink-0" />
+                                  <span className="font-medium">Hard to Rank</span>
+                                  <span className="text-slate-400">·</span>
+                                  <span className="text-slate-500 truncate max-w-xs" title={row.hardToRankReason}>
+                                    {row.hardToRankReason}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                            <span className="font-mono text-[11px]">
+                              {formatEngineNames(row.engines)}
                             </span>
-                          ) : (
-                            <span
-                              className={`font-semibold ${
-                                row.engineCount >= 3
-                                  ? 'text-emerald-700'
-                                  : row.engineCount === 2
-                                  ? 'text-blue-700'
-                                  : 'text-slate-600'
-                              }`}
-                            >
-                              {row.demandScore}/100 · {row.engineCount}/
-                              {result.requestedEngines.length}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-6 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => handleSendToStudio(row.keyword)}
-                              className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-800"
-                            >
-                              <Sparkles className="h-3 w-3" />
-                              Expand with Gemini
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyKeyword(row.keyword)}
-                              className="text-slate-500 hover:text-slate-900"
-                            >
-                              {copiedKw === row.keyword ? 'Copied' : 'Copy'}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{row.intent}</td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <span
+                                className={`font-mono tabular-nums font-semibold px-2 py-0.5 rounded text-[11px] ${
+                                  row.rankabilityScore >= 70
+                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                    : row.rankabilityScore >= 45
+                                    ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                                    : 'bg-amber-50 text-amber-900 border border-amber-200'
+                                }`}
+                              >
+                                {row.rankabilityScore}/100
+                              </span>
+                              <span className="text-slate-500 text-[11px]">
+                                {row.competitionTier}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                            {hasLiveVolume && row.monthlySearchVolume !== null ? (
+                              <span className="text-slate-900 font-semibold">
+                                {row.monthlySearchVolume.toLocaleString()}/mo
+                                {row.cpcUsd !== null ? ` · $${row.cpcUsd.toFixed(2)}` : ''}
+                              </span>
+                            ) : (
+                              <span
+                                className={`font-semibold ${
+                                  row.engineCount >= 3
+                                    ? 'text-emerald-700'
+                                    : row.engineCount === 2
+                                    ? 'text-blue-700'
+                                    : 'text-slate-600'
+                                }`}
+                              >
+                                {row.demandScore}/100 · {row.engineCount}/
+                                {result.requestedEngines.length}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-6 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-3">
+                              {row.rankableAlternatives && row.rankableAlternatives.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedHardKeyword(row)}
+                                  className={`text-xs font-semibold ${
+                                    isSelectedAlt ? 'text-blue-800 underline' : 'text-slate-700 hover:text-blue-700'
+                                  }`}
+                                >
+                                  Find Alternatives
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleSendToStudio(row.keyword)}
+                                className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-800"
+                              >
+                                <Sparkles className="h-3 w-3" />
+                                Expand
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyKeyword(row.keyword)}
+                                className="text-slate-500 hover:text-slate-900"
+                              >
+                                {copiedKw === row.keyword ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -526,6 +607,100 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
               </span>
             </div>
           </section>
+
+          {/* Similar High-Volume & Rankable Alternatives Panel */}
+          {selectedHardKeyword && selectedHardKeyword.rankableAlternatives && (
+            <section className="rounded-lg border border-blue-200 bg-white overflow-hidden shadow-xs">
+              <div className="px-6 py-4 border-b border-blue-100 bg-blue-50/40 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs text-blue-800 font-medium">
+                    <span>Rankability &amp; Alternative Matcher</span>
+                    <span>·</span>
+                    <span className="font-mono">
+                      Selected: &ldquo;{selectedHardKeyword.keyword}&rdquo; (Rankability Score:{' '}
+                      {selectedHardKeyword.rankabilityScore}/100)
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-slate-950">
+                    Similar High-Volume &amp; Rankable Alternatives
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    {selectedHardKeyword.hardToRankReason ||
+                      'Switch to these easier-to-win long-tail and question variants to rank faster with high buyer intent.'}
+                  </p>
+                </div>
+
+                <div className="inline-flex items-center gap-1 rounded-md bg-slate-200/70 p-1 text-xs">
+                  {(
+                    [
+                      ['all', 'All Alternatives'],
+                      ['adjacent', 'High-Demand Adjacent'],
+                      ['questions', 'Long-Tail Questions'],
+                    ] as const
+                  ).map(([tabKey, label]) => (
+                    <button
+                      key={tabKey}
+                      type="button"
+                      onClick={() => setAlternativeTab(tabKey)}
+                      className={`rounded px-3 py-1 font-medium transition-colors whitespace-nowrap ${
+                        alternativeTab === tabKey
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredAlternatives.map((alt: RankableAlternativeItem) => (
+                  <div
+                    key={alt.keyword}
+                    className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 space-y-3 flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[11px] font-semibold tracking-wider text-blue-700 uppercase">
+                          {alt.category}
+                        </span>
+                        <span className="font-mono tabular-nums text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                          Rankability: {alt.rankabilityScore}/100
+                        </span>
+                      </div>
+
+                      <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                        {alt.keyword}
+                      </h4>
+
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        <strong className="text-slate-800">Why easier to win: </strong>
+                        {alt.whyEasier}
+                      </p>
+                    </div>
+
+                    <div className="border-t border-slate-200 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <span className="font-mono">Demand: {alt.demandScore}/100</span>
+                        <span>·</span>
+                        <span>{alt.intent}</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleUseAlternative(alt.keyword)}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 whitespace-nowrap"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Use This Keyword
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
 
@@ -537,7 +712,7 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
             Ready to mine Google, Yahoo, Bing/DuckDuckGo, and YouTube live
           </h2>
           <p className="text-xs text-slate-600 max-w-xl mx-auto leading-relaxed">
-            Click <strong>Discover Live Keywords</strong> or pick any 1-click starter topic above. SignalPipe queries all 4 search engines simultaneously with zero API keys needed and highlights overlapping high-demand phrases.
+            Click <strong>Discover Live Keywords</strong> or pick any 1-click starter topic above. SignalPipe evaluates live rankability and surfaces rankable alternatives automatically.
           </p>
         </section>
       )}
@@ -553,7 +728,7 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
         />
       </div>
 
-      {/* Collapsible Optional Exact Search Volume Connector Guide (Dokploy Server Env Only) */}
+      {/* Collapsible Optional Exact Search Volume Connector Guide */}
       <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
         <button
           type="button"
@@ -565,7 +740,7 @@ DATAFORSEO_PASSWORD="your_dataforseo_api_password"`;
               Optional: Unlock Exact Monthly Search Volume &amp; CPC on Your Dokploy VPS
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Free autocomplete &amp; cross-engine overlap work automatically today. Add DataForSEO credentials in server-side .env when you want exact monthly search volumes.
+              Free rankability analysis and cross-engine demand work automatically today. Add DataForSEO credentials in server-side .env when you want exact monthly search volumes.
             </p>
           </div>
           {showVolumeDocs ? (
